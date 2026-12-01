@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
   --brand: #182f40;
+  --accent: #e87532;
   --cta: #b54712;
   --cta-hover: #96390e;
   --body: #26343e;
@@ -39,18 +40,21 @@ h1, h2 { font-family: var(--head); color: var(--brand); line-height: 1.15; lette
 .institution .icon { color: var(--success); }
 .slogan { font-weight: 700; color: var(--brand); }
 .chat { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 12px 35px #182f4010; }
-.chat-head { position: relative; padding: 16px 20px 20px; border-radius: 18px 18px 0 0; background: #fff; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.identity { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.chat-head { position: relative; padding: 16px 20px 20px; border-radius: 18px 18px 0 0; background: var(--brand); color: #fff; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.identity { font-size: .78rem; font-weight: 700; color: #dbe7ee; }
 h1 { margin-block: 3px 5px; font-size: clamp(1.42rem, 3vw, 2.05rem); }
-.chat-status { display: flex; align-items: center; gap: 6px; color: var(--success); font-size: .8rem; }
-.chat-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.chat[data-typing] .chat-status { color: var(--cta); }
+.chat-head h1 { color: inherit; }
+.chat-status { display: flex; align-items: center; gap: 6px; color: #dbe7ee; font-size: .8rem; }
+.chat-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #94d6ae; }
+.chat[data-typing] .chat-status { color: #ffd3b8; }
+.chat[data-typing] .chat-status::before { background: var(--accent); }
 .tools { display: flex; align-items: flex-start; gap: 4px; }
-.tools button { padding: 8px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--brand); font-weight: 600; font-size: .8rem; }
-.tools button:hover:not(:disabled) { background: var(--subtle); }
-progress { position: absolute; inset: auto 0 0; width: 100%; height: 4px; border: none; background: var(--subtle); accent-color: var(--cta); }
-progress::-webkit-progress-bar { background: var(--subtle); }
-progress::-webkit-progress-value { background: var(--cta); }
+.tools button { padding: 8px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: .8rem; }
+.tools button:hover:not(:disabled) { background: #ffffff22; }
+.tools button:focus-visible { outline-color: #fff; }
+progress { position: absolute; inset: auto 0 0; width: 100%; height: 4px; border: none; background: #405766; accent-color: var(--accent); }
+progress::-webkit-progress-bar { background: #405766; }
+progress::-webkit-progress-value { background: var(--accent); }
 .messages { display: flex; flex-direction: column; gap: 10px; min-height: 165px; height: clamp(180px, 35vh, 340px); overflow: auto; padding: 15px 20px; background: #f3f5f6; overscroll-behavior: contain; scrollbar-color: #82939d transparent; }
 .bubble { width: fit-content; max-width: 90%; padding: 10px 13px; border-radius: 4px 14px 14px; background: #fff; color: var(--brand); white-space: pre-wrap; overflow-wrap: anywhere; animation: appear var(--fade-time, 250ms) ease-out both; }
 .bubble.visitor { align-self: flex-end; border-radius: 14px 4px 14px 14px; color: #fff; background: var(--brand); }
