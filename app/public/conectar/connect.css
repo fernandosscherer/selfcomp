@@ -41,6 +41,8 @@ h1, h2 { font-family: var(--head); color: var(--brand); line-height: 1.15; lette
 .slogan { font-weight: 700; color: var(--brand); }
 .chat { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 12px 35px #182f4010; }
 .chat-head { position: relative; padding: 16px 20px 20px; border-radius: 18px 18px 0 0; background: var(--brand); color: #fff; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.chat-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.chat-avatar { display: block; flex: none; border-radius: 50%; object-fit: cover; }
 .identity { font-size: .78rem; font-weight: 700; color: #dbe7ee; }
 h1 { margin-block: 3px 5px; font-size: clamp(1.42rem, 3vw, 2.05rem); }
 .chat-head h1 { color: inherit; }
