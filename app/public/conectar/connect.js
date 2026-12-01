@@ -425,7 +425,7 @@ function showCompletion() {
   panel.replaceChildren(heading, node('p', { className: 'hint', textContent: 'Recebemos suas informações. Agora podemos conversar sobre as melhores oportunidades para melhorar a produtividade e os resultados da sua empresa.' }),
     node('div', { className: 'conversions' }, [
       conversion('Agendar diagnóstico', 'Escolha um horário para conversar com um especialista da Selfcomp.', 'calendar-days', config.calendly, 'calendly'),
-      conversion('Conversar pelo WhatsApp', 'Fale com nossa equipe sobre as necessidades da sua empresa.', 'message-circle', contactURL(), 'whatsapp'),
+      conversion('Conversar pelo WhatsApp', 'Fale direto com nossa equipe.', 'message-circle', contactURL(), 'whatsapp'),
     ]),
     node('p', { className: 'hint' }, [node('a', { href: '/', textContent: 'Voltar ao site da Selfcomp' })]));
   heading.focus();
