@@ -3,6 +3,8 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isIP } from 'node:net';
+import { config } from '../public/conectar/config.js';
 import { openLeadStore, RequestError } from './leads.mjs';
 import { notificationWorker } from './notifications.mjs';
 
@@ -37,27 +39,56 @@ async function bodyJSON(req) {
   }
 }
 
-export function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}) {
+export async function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}) {
+  const production = env.CONNECT_MODE === 'production';
+  const driver = env.CONNECT_DB_DRIVER ?? 'sqlite';
   const dataRoot = resolve(directory ?? join(root, '.connect-data'));
   const siteRoot = resolve(root, 'dist');
   if (dataRoot === siteRoot || dataRoot.startsWith(siteRoot + sep)) throw new Error('Dados privados fora do diretório público.');
-  mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
+  if (!['mysql', 'sqlite'].includes(driver)) throw new Error('Banco não suportado.');
+  const publicOrigins = (env.CONNECT_PUBLIC_ORIGINS || env.CONNECT_PUBLIC_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean)
+    .map((origin) => new URL(origin).origin);
+  const privacy = production
+    ? { version: env.CONNECT_PRIVACY_VERSION, url: env.CONNECT_PRIVACY_URL, preview: false }
+    : { version: config.privacyVersion, url: '/conectar/privacidade.html', preview: true };
+  if (production && (driver !== 'mysql' || !publicOrigins.length || publicOrigins.some((origin) => !origin.startsWith('https://'))
+    || !/^[a-z\d._-]{1,80}$/i.test(privacy.version ?? '') || !privacy.url?.startsWith('https://')
+    || env.CONNECT_ENABLE_DELIVERY !== 'true' || !['CONNECT_SMTP_HOST', 'CONNECT_SMTP_USER', 'CONNECT_SMTP_PASS', 'CONNECT_MAIL_FROM', 'CONNECT_MAIL_TO'].every((key) => env[key]))) {
+    throw new Error('Produção requer MySQL, origem HTTPS, política de privacidade e SMTP configurados.');
+  }
+  const privacyAddress = production ? new URL(privacy.url) : null;
+  if (privacyAddress && (privacyAddress.username || privacyAddress.password || privacyAddress.pathname === '/conectar/privacidade.html' || privacy.version === config.privacyVersion)) {
+    throw new Error('Informe a política e a versão definitivas de privacidade.');
+  }
   const sqliteFile = join(dataRoot, 'leads.sqlite');
+  if (driver === 'sqlite') mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
   const hasWebhook = env.CONNECT_ENABLE_DELIVERY === 'true' && Boolean(env.CONNECT_WEBHOOK_URL && env.CONNECT_WEBHOOK_SECRET);
-  const publicOrigin = env.CONNECT_PUBLIC_ORIGIN ? new URL(env.CONNECT_PUBLIC_ORIGIN).origin : null;
-  const store = openLeadStore(sqliteFile, { webhook: hasWebhook });
-  chmodSync(sqliteFile, 0o600);
-  const send = notificationWorker(store, dataRoot, env);
+  const store = await openLeadStore(sqliteFile, { webhook: hasWebhook, mysql: driver === 'mysql' ? env : null, privacyVersion: privacy.version });
+  if (driver === 'sqlite') chmodSync(sqliteFile, 0o600);
+  let send;
+  try {
+    send = notificationWorker(store, dataRoot, env);
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
   const rate = new Map();
   const interval = setInterval(() => {
-    void send().catch(() => {});
+    if (!production) void send().catch(() => {});
     const now = Date.now();
     for (const [key, bucket] of rate) if (bucket.until <= now) rate.delete(key);
-  }, 2000);
+  }, production ? 60_000 : 2000);
   interval.unref();
 
+  function delivery() {
+    if (production) void send().catch(() => process.stderr.write('Falha na fila de notificações do Selfcomp Connect.\n'));
+  }
+
   function limit(req, res, category, maximum) {
-    const key = category + ':' + req.socket.remoteAddress;
+    const peer = req.socket.remoteAddress;
+    const proxyIP = env.CONNECT_TRUST_LOCAL_PROXY === 'true' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer)
+      ? req.headers['x-real-ip'] : null;
+    const key = category + ':' + (typeof proxyIP === 'string' && isIP(proxyIP) ? proxyIP : peer);
     const now = Date.now();
     const old = rate.get(key);
     const bucket = old && old.until > now ? old : { requests: 0, until: now + 60_000 };
@@ -70,29 +101,35 @@ export function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (!production) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     try {
       const address = new URL(req.url, 'http://localhost');
       if (address.pathname.startsWith('/api/')) {
+        if (address.pathname === '/api/connect/config' && req.method === 'GET') {
+          respond(res, 200, privacy);
+          return;
+        }
         if (req.method !== 'POST') throw new RequestError(405);
         const origin = req.headers.origin;
-        if (origin && origin !== (publicOrigin ?? 'http://' + req.headers.host)) throw new RequestError(403);
+        if ((production && !origin) || (origin && !(publicOrigins.length ? publicOrigins.includes(origin) : origin === 'http://' + req.headers.host))) throw new RequestError(403);
         if (req.headers['sec-fetch-site'] === 'cross-site') throw new RequestError(403);
         if (address.pathname === '/api/leads') {
           limit(req, res, 'leads', leadLimit);
-          const result = store.register(await bodyJSON(req));
+          const result = await store.register(await bodyJSON(req));
           respond(res, result.duplicate ? 200 : 201, result);
+          delivery();
           return;
         }
         if (address.pathname === '/api/leads/conversion') {
           limit(req, res, 'conversion', 60);
-          store.convert(await bodyJSON(req));
+          await store.convert(await bodyJSON(req));
           respond(res, 204);
+          delivery();
           return;
         }
         if (address.pathname === '/api/connect/events') {
           limit(req, res, 'events', 120);
-          store.record(await bodyJSON(req));
+          await store.record(await bodyJSON(req));
           respond(res, 204);
           return;
         }
@@ -127,14 +164,24 @@ export function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}
   server.requestTimeout = 15_000;
   server.on('close', () => {
     clearInterval(interval);
-    store.db.close();
+    void store.close().catch(() => {});
   });
   return { server, store, send };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.umask(0o077);
-  const { server } = createConnectServer({ directory: process.env.CONNECT_DATA_DIR, env: process.env });
-  const port = Number(process.env.CONNECT_PORT ?? '4329');
-  server.listen(port, '127.0.0.1', () => process.stdout.write('Selfcomp Connect em http://127.0.0.1:' + port + '/conectar/\n'));
+  const { server, send, store } = await createConnectServer({ directory: process.env.CONNECT_DATA_DIR, env: process.env });
+  if (process.argv.includes('--drain-notifications')) {
+    try {
+      await send();
+    } finally {
+      await store.close();
+    }
+  } else {
+    const production = process.env.CONNECT_MODE === 'production';
+    const port = Number(process.env.PORT ?? process.env.CONNECT_PORT ?? (production ? '3000' : '4329'));
+    const address = production ? '0.0.0.0' : '127.0.0.1';
+    server.listen(port, address, () => process.stdout.write('Selfcomp Connect ouvindo na porta ' + port + '.\n'));
+  }
 }

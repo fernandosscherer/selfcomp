@@ -7,7 +7,7 @@ export const config = Object.freeze({
   draftLifetime: 60 * 60 * 1000,
   privacyVersion: 'homologacao-2027-01',
   whatsapp: 'https://wa.me/5551993696153',
-  calendly: 'https://calendly.com/fscherer-selfcomp/',
+  calendly: 'https://calendly.com/fernando-sscherer',
 });
 
 export const objectives = {

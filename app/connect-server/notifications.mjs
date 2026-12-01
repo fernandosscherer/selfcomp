@@ -42,7 +42,7 @@ export function notificationWorker(store, directory, env = process.env) {
   let busy = false;
 
   async function deliver(job) {
-    const lead = store.lead(job.lead_id);
+    const lead = await store.lead(job.lead_id);
     if (job.kind === 'email') {
       const mail = mailContent(lead);
       if (smtp) {
@@ -79,11 +79,11 @@ export function notificationWorker(store, directory, env = process.env) {
     if (busy) return;
     busy = true;
     try {
-      for (const job of store.pending()) {
-        if (!store.claim(job)) continue;
+      for (const job of await store.pending()) {
+        if (!await store.claim(job)) continue;
         let result;
         try { result = await deliver(job); } catch { result = 'erro'; }
-        store.mark(job, result);
+        await store.mark(job, result);
       }
     } finally {
       busy = false;

@@ -1,6 +1,11 @@
 import { attributionKeys, config, ctaSources, maskPhone, normalizePhone, objectives, segments, services, validEmail } from './config.js';
 
 const $ = (selector) => document.querySelector(selector);
+const localPrivacy = { version: config.privacyVersion, url: '/conectar/privacidade.html', preview: true };
+const privacy = await fetch('/api/connect/config', { signal: AbortSignal.timeout(3000) })
+  .then((response) => response.ok ? response.json() : localPrivacy).catch(() => localPrivacy);
+$('#privacy-preview').hidden = !privacy.preview;
+$('#privacy-link').href = privacy.url;
 const chat = $('.chat');
 const panel = $('#panel');
 const messages = $('#messages');
@@ -349,14 +354,14 @@ function showReview() {
       node('dt', { textContent: step.label }), node('dd', { textContent: value ?? '' }), node('dd', {}, [control]),
     ]));
   }
-  const privacy = node('p', { className: 'hint' }, [
+  const privacyNotice = node('p', { className: 'hint' }, [
     'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial. Consulte nossa ',
-    node('a', { href: '/conectar/privacidade.html', target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.',
+    node('a', { href: privacy.url, target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.',
   ]);
   const confirm = button(state.pendingSubmission ? 'Tentar novamente' : 'Confirmar e continuar', 'button primary');
   confirm.addEventListener('click', () => saveLead(confirm));
   const trap = node('input', { id: 'company-website', className: 'sr-only', name: 'company-website', autocomplete: 'off', tabIndex: -1, 'aria-hidden': 'true' });
-  panel.replaceChildren(node('h2', { textContent: 'Confira seus dados' }), summary, privacy, trap,
+  panel.replaceChildren(node('h2', { textContent: 'Confira seus dados' }), summary, privacyNotice, trap,
     node('p', { className: 'error', role: 'alert' }),
     node('p', { id: 'saving-status', className: 'hint', role: 'status', textContent: state.pendingSubmission ? 'Confirme a tentativa anterior com as mesmas respostas.' : '' }), confirm);
   controls();
@@ -367,7 +372,7 @@ async function saveLead(confirm) {
   const repeated = Boolean(state.pendingSubmission);
   state.pendingSubmission ??= {
     sessionId: state.sessionId, answers: state.answers, source: state.source,
-    privacyVersion: config.privacyVersion, companyWebsite: $('#company-website').value,
+    privacyVersion: privacy.version, companyWebsite: $('#company-website').value,
   };
   store();
   saving = true;

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { config, maskPhone, normalizePhone, validEmail } from '../public/conectar/config.js';
 import { createConnectServer } from './server.mjs';
 import { openLeadStore } from './leads.mjs';
+import { createConnection } from 'mysql2/promise';
 import { mailContent } from './notifications.mjs';
 
 function example() {
@@ -24,15 +25,29 @@ function example() {
 
 async function start(t, options) {
   const directory = await mkdtemp(join(tmpdir(), 'selfcomp-connect-test-'));
-  const app = createConnectServer({ directory, ...options });
+  const mysqlSocket = process.env.CONNECT_TEST_MYSQL_SOCKET;
+  let mysql;
+  let mysqlCleanup;
+  if (mysqlSocket) {
+    const admin = await createConnection({ socketPath: mysqlSocket, user: 'root' });
+    const database = 'connect_test_' + randomUUID().replace(/-/g, '');
+    await admin.query('CREATE DATABASE ' + database + ' CHARACTER SET utf8mb4');
+    mysqlCleanup = async () => {
+      try { await admin.query('DROP DATABASE ' + database); } finally { await admin.end(); }
+    };
+    mysql = { CONNECT_DB_DRIVER: 'mysql', CONNECT_DB_SOCKET: mysqlSocket, DB_USER: 'root', DB_PASSWORD: '', DB_NAME: database };
+  }
+  const app = await createConnectServer({ ...options, directory, env: { ...options?.env, ...mysql } });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   t.after(async () => {
     await new Promise((resolve) => app.server.close(resolve));
+    await app.store.close();
+    if (mysqlCleanup) await mysqlCleanup();
     await rm(directory, { recursive: true, force: true });
   });
   return {
-    ...app, directory,
+    ...app, directory, mysql,
     post: (route, input, headers = {}) => fetch('http://127.0.0.1:' + app.server.address().port + route, {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(input),
     }),
@@ -61,7 +76,7 @@ test('registro transacional, repetição e conversão com identificador seguro',
   const created = await Promise.all(responses.map((r) => r.json()));
   const { id, conversionToken } = created[0];
   assert.ok(created.every((entry) => entry.id === id && entry.conversionToken === conversionToken));
-  const lead = store.lead(id);
+  const lead = await store.lead(id);
   assert.equal(lead.status, 'Novo');
   assert.equal(lead.phone, '+5551999990102');
   assert.equal(lead.referrer, 'https://site.example');
@@ -74,13 +89,13 @@ test('registro transacional, repetição e conversão com identificador seguro',
   for (const action of ['whatsapp', 'whatsapp', 'calendly']) {
     assert.equal((await post('/api/leads/conversion', { id, conversionToken, action })).status, 204);
   }
-  assert.equal(store.lead(id).conversion_action, 'calendly');
-  const allEvents = store.db.prepare('SELECT * FROM events ORDER BY event').all();
+  assert.equal((await store.lead(id)).conversion_action, 'calendly');
+  const allEvents = await store.query((query) => query.all('SELECT * FROM events ORDER BY event'));
   assert.equal(allEvents.filter((row) => row.event === 'whatsapp_clicked').length, 1);
   assert.equal(allEvents.some((row) => row.event === 'meeting_scheduled'), false);
   assert.ok(!JSON.stringify(allEvents).includes(body.answers.email));
   await send();
-  assert.equal(store.lead(id).email_notification_status, 'simulado');
+  assert.equal((await store.lead(id)).email_notification_status, 'simulado');
   assert.deepEqual(await readdir(join(directory, 'emails')), [id + '.eml']);
   const email = await readFile(join(directory, 'emails', id + '.eml'), 'utf8');
   assert.ok(email.includes('Reply-To: ficticio@example.invalid'));
@@ -95,44 +110,71 @@ test('validação, proteção contra spam, requisição externa e limite', async
   assert.equal((await post('/api/leads', { ...body, privacyVersion: 'outra' })).status, 422);
   assert.equal((await post('/api/leads', body, { 'Content-Type': 'text/plain' })).status, 415);
   assert.equal((await post('/api/leads', body)).status, 429);
-  assert.equal(store.db.prepare('SELECT COUNT(*) n FROM leads').get().n, 0);
+  assert.equal(Number((await store.query((query) => query.get('SELECT COUNT(*) n FROM leads'))).n), 0);
 });
 
 test('persistência e falha da notificação preservam o lead e permitem nova tentativa', async (t) => {
-  const { store, directory, send, post } = await start(t, { env: { CONNECT_ENABLE_DELIVERY: 'true' } });
+  const { store, directory, send, post, mysql } = await start(t, { env: { CONNECT_ENABLE_DELIVERY: 'true' } });
   const body = example();
   body.answers.company = '<tag> & Empresa';
   const response = await post('/api/leads', body);
   assert.equal(response.status, 201);
   const { id, conversionToken } = await response.json();
   await send();
-  assert.equal(store.lead(id).email_notification_status, 'erro');
-  const job = store.db.prepare('SELECT status, attempts, retry_at FROM outbox WHERE lead_id=?').get(id);
+  assert.equal((await store.lead(id)).email_notification_status, 'erro');
+  const job = await store.query((query) => query.get('SELECT status, attempts, retry_at FROM outbox WHERE lead_id=?', [id]));
   assert.equal(job.status, 'pendente');
   assert.equal(job.attempts, 1);
   assert.ok(job.retry_at > Date.now());
-  const reopened = openLeadStore(join(directory, 'leads.sqlite'));
+  const reopened = await openLeadStore(join(directory, 'leads.sqlite'), { mysql });
   try {
-    assert.equal(reopened.register(body).conversionToken, conversionToken);
-    const html = mailContent(reopened.lead(id)).html;
+    assert.equal((await reopened.register(body)).conversionToken, conversionToken);
+    const html = mailContent(await reopened.lead(id)).html;
     assert.ok(html.includes('&lt;tag&gt; &amp; Empresa'));
     assert.ok(!html.includes('<tag>'));
   } finally {
-    reopened.db.close();
+    await reopened.close();
   }
 });
 
 test('uma notificação é reservada por apenas um processo', async (t) => {
-  const { store, directory, post } = await start(t);
+  const { store, directory, post, mysql } = await start(t);
   const response = await post('/api/leads', example());
   assert.equal(response.status, 201);
-  const other = openLeadStore(join(directory, 'leads.sqlite'));
+  const other = await openLeadStore(join(directory, 'leads.sqlite'), { mysql });
   try {
-    const job = other.pending()[0];
-    assert.equal(store.claim(job), true);
-    assert.equal(other.claim(job), false);
-    assert.equal(other.pending().length, 0);
+    const job = (await other.pending())[0];
+    assert.equal(await store.claim(job), true);
+    assert.equal(await other.claim(job), false);
+    assert.equal((await other.pending()).length, 0);
   } finally {
-    other.db.close();
+    await other.close();
   }
+});
+
+test('modo de produção exige política publicada, SMTP e MySQL', async () => {
+  await assert.rejects(createConnectServer({ env: { CONNECT_MODE: 'production' } }), /Produção requer MySQL/);
+});
+
+test('API em modo de produção aplica a política e as origens configuradas', { skip: !process.env.CONNECT_TEST_MYSQL_SOCKET }, async (t) => {
+  const { post, server, store } = await start(t, { env: {
+    CONNECT_MODE: 'production', CONNECT_PUBLIC_ORIGINS: 'https://staging.example.invalid,https://www.staging.example.invalid',
+    CONNECT_PRIVACY_VERSION: 'policy-test-v1', CONNECT_PRIVACY_URL: 'https://staging.example.invalid/privacidade/',
+    CONNECT_ENABLE_DELIVERY: 'true', CONNECT_SMTP_HOST: '127.0.0.1', CONNECT_SMTP_PORT: '1',
+    CONNECT_SMTP_USER: 'teste', CONNECT_SMTP_PASS: 'ficticio', CONNECT_MAIL_FROM: 'de@example.invalid', CONNECT_MAIL_TO: 'para@example.invalid',
+  } });
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/connect/config');
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  assert.deepEqual(await response.json(), { version: 'policy-test-v1', url: 'https://staging.example.invalid/privacidade/', preview: false });
+  const body = { ...example(), privacyVersion: 'policy-test-v1' };
+  assert.equal((await post('/api/leads', body)).status, 403);
+  assert.equal((await post('/api/leads', body, { Origin: 'https://other.example.invalid' })).status, 403);
+  assert.equal((await post('/api/leads', { ...body, privacyVersion: config.privacyVersion }, { Origin: 'https://staging.example.invalid' })).status, 422);
+  const lead = await post('/api/leads', body, { Origin: 'https://www.staging.example.invalid' });
+  assert.equal(lead.status, 201);
+  const { id } = await lead.json();
+  assert.equal((await store.lead(id)).privacy_notice_version, 'policy-test-v1');
+  const duplicate = await post('/api/leads', body, { Origin: 'https://staging.example.invalid' });
+  assert.equal(duplicate.status, 200);
+  assert.equal((await duplicate.json()).id, id);
 });

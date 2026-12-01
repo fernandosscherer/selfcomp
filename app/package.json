@@ -4,15 +4,17 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-    "start": "astro dev",
+    "start": "node connect-server/server.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
     "connect:preview": "npm run build && node connect-server/server.mjs",
-    "connect:test": "node --test connect-server/server.test.mjs"
+    "connect:test": "node --test connect-server/server.test.mjs",
+    "connect:drain": "node connect-server/server.mjs --drain-notifications"
   },
   "dependencies": {
     "astro": "^5.0.0",
+    "mysql2": "3.26.0",
     "nodemailer": "10.6.2"
   }
 }
