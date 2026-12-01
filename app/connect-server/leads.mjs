@@ -83,8 +83,14 @@ export async function openLeadStore(path, settings = {}) {
 
   async function register(body) {
     const { sessionId, answers = {}, source = {}, privacyVersion, companyWebsite } = body;
-    if (typeof sessionId !== 'string' || !uuidPattern.test(sessionId) || companyWebsite
-      || privacyVersion !== (settings.privacyVersion ?? config.privacyVersion)) throw new RequestError(422);
+    if (typeof sessionId !== 'string' || !uuidPattern.test(sessionId) || companyWebsite) throw new RequestError(422);
+    if (privacyVersion !== (settings.privacyVersion ?? config.privacyVersion)) {
+      const stored = await database.query((query) => query.get('SELECT id, privacy_notice_version FROM leads WHERE session_id = ?', [sessionId]));
+      if (stored?.privacy_notice_version === privacyVersion) {
+        return { id: stored.id, conversionToken: token(stored.id, sessionId), duplicate: true };
+      }
+      throw new RequestError(409);
+    }
     if (!answers || typeof answers !== 'object' || !source || typeof source !== 'object') throw new RequestError(422);
     const name = clean(answers.name, 100);
     const company = clean(answers.company, 120);
@@ -155,14 +161,20 @@ export async function openLeadStore(path, settings = {}) {
 
   function claim(job) {
     const now = Date.now();
-    return database.query(async (query) => Boolean(await query.run("UPDATE outbox SET retry_at=? WHERE id=? AND status='pendente' AND retry_at<=?", [now + 120_000, job.id, now])));
+    const lease = now + 120_000;
+    return database.query(async (query) => {
+      const changed = await query.run("UPDATE outbox SET retry_at=? WHERE id=? AND status='pendente' AND attempts=? AND retry_at<=?", [lease, job.id, job.attempts, now]);
+      return changed ? lease : 0;
+    });
   }
 
-  function mark(job, outcome) {
+  function mark(job, outcome, lease) {
     const attempts = job.attempts + 1;
     const state = outcome === 'erro' && attempts < 5 ? 'pendente' : outcome;
     return database.transaction(async (query) => {
-      await query.run('UPDATE outbox SET status=?, attempts=?, retry_at=? WHERE id=?', [state, attempts, Date.now() + 30_000 * 2 ** (attempts - 1), job.id]);
+      const changed = await query.run('UPDATE outbox SET status=?, attempts=?, retry_at=? WHERE id=? AND attempts=? AND retry_at=?',
+        [state, attempts, Date.now() + 30_000 * 2 ** (attempts - 1), job.id, job.attempts, lease]);
+      if (!changed) return;
       if (job.kind === 'email') await query.run('UPDATE leads SET email_notification_status=? WHERE id=?', [outcome, job.lead_id]);
       else if (job.event === 'lead.created') await query.run('UPDATE leads SET webhook_status=? WHERE id=?', [outcome, job.lead_id]);
     });

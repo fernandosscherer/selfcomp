@@ -1,6 +1,6 @@
 # Selfcomp Connect em homologação
 
-O assistente funciona localmente em [127.0.0.1:4329/conectar/](http://127.0.0.1:4329/conectar/). A [página inicial local](http://127.0.0.1:4329/) permite testar o menu, a abertura, os serviços, o rodapé e o botão flutuante. Use apenas dados fictícios.
+O assistente funciona localmente em [127.0.0.1:4331/conectar/](http://127.0.0.1:4331/conectar/). A [página inicial local](http://127.0.0.1:4331/) permite testar o menu, a abertura, os serviços, o rodapé e o botão flutuante. Use apenas dados fictícios.
 
 A conversa tem oito perguntas e uma etapa de revisão. As respostas aparecem imediatamente. O assistente aguarda três segundos antes de responder. Voltar e reiniciar cancelam o temporizador. Em caso de resposta de rede inconclusiva, o assistente repete o envio com os mesmos dados e o mesmo identificador de sessão.
 
@@ -26,7 +26,7 @@ O comando de prévia compila o Astro, serve as páginas e habilita a API no mesm
 
 | Variável | Uso |
 | --- | --- |
-| CONNECT_PORT | Porta local. O padrão é 4329. |
+| CONNECT_PORT | Porta local. O padrão é 4329. A variável PORT da hospedagem tem precedência. |\n| CONNECT_HOST | Interface de escuta. Use 0.0.0.0 na homologação remota atrás do proxy. O padrão local é 127.0.0.1. |
 | CONNECT_DATA_DIR | Diretório privado do banco e dos e-mails simulados. |
 | CONNECT_MODE | Use production somente na versão pública aprovada. O padrão exibe o aviso de homologação. |
 | CONNECT_DB_DRIVER | sqlite por padrão. Use mysql para homologação com MySQL e produção. |
@@ -48,9 +48,9 @@ A configuração candidata usa o tipo Other da Hostinger com Node.js 22, diretó
 
 Use um banco MySQL exclusivo para a homologação e outro para produção. O servidor cria as tabelas ao iniciar. Não copie os leads fictícios do SQLite para produção. Guardar credenciais MySQL e SMTP em variáveis privadas no painel. Configurar backup e validar restauração antes de coletar dados reais.
 
-O modo público verifica a configuração do MySQL, a origem HTTPS, a política de privacidade e o SMTP antes de iniciar. Um cadastro confirmado aciona a fila após a gravação. Como a hospedagem não garante execução contínua em segundo plano, o comando npm run connect:drain reprocessa até oito notificações vencidas por chamada, sem abrir uma porta. A rotina de retentativas e seus alertas ainda precisam ser aprovados e configurados. Na homologação local, o padrão continua gerando e-mails de teste.
+O modo público verifica a configuração do MySQL, a origem HTTPS, a política de privacidade e o SMTP antes de iniciar. Um cadastro confirmado aciona a fila após a gravação. Como a hospedagem não garante execução contínua em segundo plano, o comando npm run connect:drain reprocessa um lote de até oito notificações vencidas, sem abrir uma porta, e sinaliza falhas no código de saída. A rotina de retentativas e seus alertas ainda precisam ser aprovados e configurados. Na homologação local, o padrão continua gerando e-mails de teste.
 
-O teste adicional com MySQL usa CONNECT_TEST_MYSQL_SOCKET apontando para uma instância descartável em socket privado. O teste cria e remove bancos de teste. Nunca aponte para o banco da hospedagem. As páginas não redirecionam o DNS.
+O teste adicional com MySQL usa CONNECT_TEST_MYSQL_SOCKET apontando para uma instância descartável em socket privado. O teste cria e remove bancos de teste. Nunca aponte para o banco da hospedagem. O plano preserva o DNS atual.
 
 ## Antes do lançamento
 

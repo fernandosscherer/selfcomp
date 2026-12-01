@@ -2,10 +2,23 @@ import { attributionKeys, config, ctaSources, maskPhone, normalizePhone, objecti
 
 const $ = (selector) => document.querySelector(selector);
 const localPrivacy = { version: config.privacyVersion, url: '/conectar/privacidade.html', preview: true };
-const privacy = await fetch('/api/connect/config', { signal: AbortSignal.timeout(3000) })
-  .then((response) => response.ok ? response.json() : localPrivacy).catch(() => localPrivacy);
-$('#privacy-preview').hidden = !privacy.preview;
-$('#privacy-link').href = privacy.url;
+const localHost = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+async function loadPrivacy() {
+  try {
+    const response = await fetch('/api/connect/config', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (response.ok) return await response.json();
+  } catch { /* A etapa de confirmação permite tentar novamente. */ }
+  return localHost ? localPrivacy : null;
+}
+
+let privacy = await loadPrivacy();
+function updatePrivacyLink() {
+  $('#privacy-preview').hidden = !privacy?.preview;
+  $('#privacy-link').hidden = !privacy;
+  if (privacy) $('#privacy-link').href = privacy.url;
+}
+updatePrivacyLink();
 const chat = $('.chat');
 const panel = $('#panel');
 const messages = $('#messages');
@@ -355,10 +368,10 @@ function showReview() {
     ]));
   }
   const privacyNotice = node('p', { className: 'hint' }, [
-    'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial. Consulte nossa ',
-    node('a', { href: privacy.url, target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.',
+    'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial.',
+    ...(privacy ? [' Consulte nossa ', node('a', { href: privacy.url, target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.'] : []),
   ]);
-  const confirm = button(state.pendingSubmission ? 'Tentar novamente' : 'Confirmar e continuar', 'button primary');
+  const confirm = button(!privacy ? 'Carregar política de privacidade' : state.pendingSubmission ? 'Tentar novamente' : 'Confirmar e continuar', 'button primary');
   confirm.addEventListener('click', () => saveLead(confirm));
   const trap = node('input', { id: 'company-website', className: 'sr-only', name: 'company-website', autocomplete: 'off', tabIndex: -1, 'aria-hidden': 'true' });
   panel.replaceChildren(node('h2', { textContent: 'Confira seus dados' }), summary, privacyNotice, trap,
@@ -369,6 +382,21 @@ function showReview() {
 
 async function saveLead(confirm) {
   if (saving || state.lead) return;
+  if (!privacy) {
+    saving = true;
+    confirm.disabled = true;
+    controls();
+    privacy = await loadPrivacy();
+    saving = false;
+    controls();
+    updatePrivacyLink();
+    if (privacy) showReview();
+    else {
+      confirm.disabled = false;
+      panel.querySelector('.error').textContent = 'A política de privacidade está indisponível. Tente novamente para poder conferir e confirmar.';
+    }
+    return;
+  }
   const repeated = Boolean(state.pendingSubmission);
   state.pendingSubmission ??= {
     sessionId: state.sessionId, answers: state.answers, source: state.source,
@@ -383,6 +411,15 @@ async function saveLead(confirm) {
   $('#saving-status').textContent = 'Estamos registrando suas informações...';
   try {
     const response = await api('/api/leads', state.pendingSubmission);
+    if (response.status === 409) {
+      delete state.pendingSubmission;
+      store();
+      privacy = await loadPrivacy();
+      updatePrivacyLink();
+      showReview();
+      panel.querySelector('.error').textContent = 'A política de privacidade mudou. Confira a versão atual e confirme novamente.';
+      return;
+    }
     if (!response.ok) {
       if (!repeated && [400, 403, 415, 422, 429].includes(response.status)) {
         delete state.pendingSubmission;

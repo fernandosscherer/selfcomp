@@ -107,7 +107,7 @@ test('validação, proteção contra spam, requisição externa e limite', async
   assert.equal((await post('/api/leads', body, { Origin: 'https://elsewhere.example' })).status, 403);
   assert.equal((await post('/api/leads', { ...body, companyWebsite: 'valor' })).status, 422);
   assert.equal((await post('/api/leads', { ...body, answers: { ...body.answers, email: 'x,outra@empresa.example' } })).status, 422);
-  assert.equal((await post('/api/leads', { ...body, privacyVersion: 'outra' })).status, 422);
+  assert.equal((await post('/api/leads', { ...body, privacyVersion: 'outra' })).status, 409);
   assert.equal((await post('/api/leads', body, { 'Content-Type': 'text/plain' })).status, 415);
   assert.equal((await post('/api/leads', body)).status, 429);
   assert.equal(Number((await store.query((query) => query.get('SELECT COUNT(*) n FROM leads'))).n), 0);
@@ -144,8 +144,8 @@ test('uma notificação é reservada por apenas um processo', async (t) => {
   const other = await openLeadStore(join(directory, 'leads.sqlite'), { mysql });
   try {
     const job = (await other.pending())[0];
-    assert.equal(await store.claim(job), true);
-    assert.equal(await other.claim(job), false);
+    assert.ok(await store.claim(job));
+    assert.equal(await other.claim(job), 0);
     assert.equal((await other.pending()).length, 0);
   } finally {
     await other.close();
@@ -169,7 +169,7 @@ test('API em modo de produção aplica a política e as origens configuradas', {
   const body = { ...example(), privacyVersion: 'policy-test-v1' };
   assert.equal((await post('/api/leads', body)).status, 403);
   assert.equal((await post('/api/leads', body, { Origin: 'https://other.example.invalid' })).status, 403);
-  assert.equal((await post('/api/leads', { ...body, privacyVersion: config.privacyVersion }, { Origin: 'https://staging.example.invalid' })).status, 422);
+  assert.equal((await post('/api/leads', { ...body, privacyVersion: config.privacyVersion }, { Origin: 'https://staging.example.invalid' })).status, 409);
   const lead = await post('/api/leads', body, { Origin: 'https://www.staging.example.invalid' });
   assert.equal(lead.status, 201);
   const { id } = await lead.json();
@@ -177,4 +177,20 @@ test('API em modo de produção aplica a política e as origens configuradas', {
   const duplicate = await post('/api/leads', body, { Origin: 'https://staging.example.invalid' });
   assert.equal(duplicate.status, 200);
   assert.equal((await duplicate.json()).id, id);
+});
+
+test('mudança da política preserva um registro já confirmado e pede nova confirmação de sessões inéditas', async (t) => {
+  const { directory, mysql, post } = await start(t);
+  const body = example();
+  const earlier = await post('/api/leads', body);
+  assert.equal(earlier.status, 201);
+  const { id } = await earlier.json();
+  const rotated = await openLeadStore(join(directory, 'leads.sqlite'), { mysql, privacyVersion: 'nova-v2' });
+  try {
+    assert.equal((await rotated.register(body)).id, id);
+    await assert.rejects(rotated.register(example()), (error) => error.status === 409);
+    assert.equal((await rotated.register({ ...example(), privacyVersion: 'nova-v2' })).duplicate, false);
+  } finally {
+    await rotated.close();
+  }
 });

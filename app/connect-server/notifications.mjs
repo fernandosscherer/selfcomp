@@ -28,9 +28,13 @@ export function mailContent(lead) {
   };
 }
 
+export function smtpReady(env) {
+  return ['CONNECT_SMTP_HOST', 'CONNECT_SMTP_USER', 'CONNECT_SMTP_PASS', 'CONNECT_MAIL_FROM', 'CONNECT_MAIL_TO'].every((key) => env[key]);
+}
+
 export function notificationWorker(store, directory, env = process.env) {
   const enabled = env.CONNECT_ENABLE_DELIVERY === 'true';
-  const smtpConfigured = enabled && ['CONNECT_SMTP_HOST', 'CONNECT_SMTP_USER', 'CONNECT_SMTP_PASS', 'CONNECT_MAIL_FROM', 'CONNECT_MAIL_TO'].every((key) => env[key]);
+  const smtpConfigured = enabled && smtpReady(env);
   const port = Number(env.CONNECT_SMTP_PORT ?? '587');
   const smtp = smtpConfigured ? nodemailer.createTransport({
     host: env.CONNECT_SMTP_HOST, port, secure: port === 465, requireTLS: port !== 465,
@@ -39,7 +43,8 @@ export function notificationWorker(store, directory, env = process.env) {
   }) : null;
   const webhook = enabled && env.CONNECT_WEBHOOK_SECRET && env.CONNECT_WEBHOOK_URL ? new URL(env.CONNECT_WEBHOOK_URL) : null;
   if (webhook && webhook.protocol !== 'https:') throw new Error('Webhook requer HTTPS.');
-  let busy = false;
+  let active;
+  let requested = false;
 
   async function deliver(job) {
     const lead = await store.lead(job.lead_id);
@@ -75,18 +80,28 @@ export function notificationWorker(store, directory, env = process.env) {
     return 'enviado';
   }
 
-  return async function run() {
-    if (busy) return;
-    busy = true;
-    try {
-      for (const job of await store.pending()) {
-        if (!await store.claim(job)) continue;
-        let result;
-        try { result = await deliver(job); } catch { result = 'erro'; }
-        await store.mark(job, result);
-      }
-    } finally {
-      busy = false;
+  return function run() {
+    if (active) {
+      requested = true;
+      return active;
     }
+    active = (async () => {
+      const report = { attempted: 0, failed: 0 };
+      for (let batch = 0; batch < 4; batch++) {
+        requested = false;
+        for (const job of await store.pending()) {
+          const lease = await store.claim(job);
+          if (!lease) continue;
+          let result;
+          try { result = await deliver(job); } catch { result = 'erro'; }
+          await store.mark(job, result, lease);
+          report.attempted++;
+          if (result === 'erro') report.failed++;
+        }
+        if (!requested) break;
+      }
+      return report;
+    })().finally(() => { active = undefined; });
+    return active;
   };
 }

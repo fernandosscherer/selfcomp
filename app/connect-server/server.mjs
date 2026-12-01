@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { config } from '../public/conectar/config.js';
 import { openLeadStore, RequestError } from './leads.mjs';
-import { notificationWorker } from './notifications.mjs';
+import { notificationWorker, smtpReady } from './notifications.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const mime = {
@@ -53,7 +53,7 @@ export async function createConnectServer({ directory, env = {}, leadLimit = 20 
     : { version: config.privacyVersion, url: '/conectar/privacidade.html', preview: true };
   if (production && (driver !== 'mysql' || !publicOrigins.length || publicOrigins.some((origin) => !origin.startsWith('https://'))
     || !/^[a-z\d._-]{1,80}$/i.test(privacy.version ?? '') || !privacy.url?.startsWith('https://')
-    || env.CONNECT_ENABLE_DELIVERY !== 'true' || !['CONNECT_SMTP_HOST', 'CONNECT_SMTP_USER', 'CONNECT_SMTP_PASS', 'CONNECT_MAIL_FROM', 'CONNECT_MAIL_TO'].every((key) => env[key]))) {
+    || env.CONNECT_ENABLE_DELIVERY !== 'true' || !smtpReady(env))) {
     throw new Error('Produção requer MySQL, origem HTTPS, política de privacidade e SMTP configurados.');
   }
   const privacyAddress = production ? new URL(privacy.url) : null;
@@ -174,14 +174,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { server, send, store } = await createConnectServer({ directory: process.env.CONNECT_DATA_DIR, env: process.env });
   if (process.argv.includes('--drain-notifications')) {
     try {
-      await send();
+      const { attempted, failed } = await send();
+      process.stdout.write('Notificações processadas: ' + attempted + ', falhas: ' + failed + '.\n');
+      if (failed) process.exitCode = 1;
     } finally {
       await store.close();
     }
   } else {
     const production = process.env.CONNECT_MODE === 'production';
     const port = Number(process.env.PORT ?? process.env.CONNECT_PORT ?? (production ? '3000' : '4329'));
-    const address = production ? '0.0.0.0' : '127.0.0.1';
+    const address = process.env.CONNECT_HOST ?? (production ? '0.0.0.0' : '127.0.0.1');
     server.listen(port, address, () => process.stdout.write('Selfcomp Connect ouvindo na porta ' + port + '.\n'));
   }
 }
