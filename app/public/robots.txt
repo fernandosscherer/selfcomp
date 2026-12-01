@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.selfcomp.com.br/sitemap.xml
