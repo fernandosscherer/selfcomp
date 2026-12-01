@@ -17,6 +17,9 @@
       body { overscroll-behavior: none; }
     }
     ::-webkit-scrollbar { display: none; }
+
+    .booking-logo { display: inline-flex; flex: none; padding: 6px 8px; border-radius: 8px; background: #f8f7f4; }
+    .booking-logo img { display: block; width: clamp(74px, 16vw, 124px); height: auto; }
   </style>
   
   <script src="https://cdn.tailwindcss.com"></script>
@@ -97,8 +100,8 @@
   <!-- HEADER -->
   <header class="w-full border-b border-surface-container-highest/60 bg-surface/90 backdrop-blur-md sticky top-0 z-50">
     <div class="h-20 max-w-[1320px] mx-auto px-6 flex items-center justify-between">
-      <a class="flex items-center gap-3 group" href="/">
-        <img alt="Selfcomp" class="h-8 w-auto" src="assets/Selfcomp-logo.png" onerror="this.src='https://lh3.googleusercontent.com/aida/AEtjO1WRCnRRHyY4xD1nQZ7pc2S2bl57tH_pa_yuMQxPj1Ky-nYCmRIx7nKhXTGubDzzPVrmXNHYimdsudM93Dye9M2o7_bKkJ8XW5EKxv-yhvU_bZu3xOAO32eACfVnaQpOIS-CE6CGwhTKMoZkx5WqDTjZzq4res7ij1JaJlbVxnKa6KXAFs5Hk_MHShep0V1R8Lx8r34bAFmSu8sCNOadFgoiHdxa4mK3sYLKB3B4Gqp0mvfIdOK7y_jP69M'"/>
+      <a class="booking-logo" href="/" aria-label="Selfcomp Tecnologia, início">
+        <img src="/assets/selfcomp-azul.png" width="427" height="96" alt="Selfcomp Tecnologia">
       </a>
 
       <div class="flex items-center gap-4">
