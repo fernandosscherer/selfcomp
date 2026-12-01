@@ -92,6 +92,9 @@ fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
 .conversion:hover { background: var(--subtle); }
 .conversion p { font-size: .86rem; color: var(--muted); }
 .conversion strong { display: flex; gap: 6px; align-items: center; }
+.conversion[data-action="whatsapp"] { background: #087846; border-color: #087846; color: #fff; }
+.conversion[data-action="whatsapp"]:hover { background: #06653b; border-color: #06653b; }
+.conversion[data-action="whatsapp"] p { color: inherit; }
 dialog { max-width: min(420px, 100% - 24px); padding: 22px; border-radius: 16px; border: 1px solid var(--line); color: var(--body); }
 dialog p { margin-top: 9px; }
 dialog::backdrop { background: #182f4070; }

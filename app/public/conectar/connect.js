@@ -410,7 +410,7 @@ async function saveLead(confirm) {
 }
 
 function conversion(label, description, artwork, href, action) {
-  const card = node('a', { className: 'conversion', href, target: '_blank', rel: 'noopener noreferrer' }, [
+  const card = node('a', { className: 'conversion', 'data-action': action, href, target: '_blank', rel: 'noopener noreferrer' }, [
     node('strong', {}, [icon(artwork), label]), node('p', { textContent: description }),
   ]);
   card.addEventListener('click', () => {
