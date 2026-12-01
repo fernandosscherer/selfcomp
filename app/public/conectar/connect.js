@@ -30,9 +30,13 @@ const steps = [
     question: () => {
       if (interest === 'infraops') return 'Olá! Vi que você está interessado em melhorar a infraestrutura da sua empresa. Vamos conhecer um pouco mais sobre sua operação?';
       if (interest === 'atendimento') return 'Olá! Vamos entender como podemos ajudar sua empresa a melhorar o atendimento e organizar suas oportunidades comerciais?';
-      return 'Olá! Seja bem-vindo à Selfcomp.\n\nQueremos conhecer um pouco sobre sua empresa e entender como podemos ajudar.\n\nComo podemos ajudar você hoje?';
+      return 'Olá! Seja bem-vindo à Selfcomp.\n\nComo podemos ajudar você hoje?';
     },
-    value: (a) => a.objective === 'mensagem' ? a.initialMessage : objectives[a.objective],
+    value: (a) => {
+      if (a.objective === 'mensagem') return a.initialMessage;
+      if (a.objective === 'conhecer') return 'Interesse em um serviço';
+      return objectives[a.objective];
+    },
   },
   { key: 'name', label: 'Nome', placeholder: 'Digite seu nome...', autocomplete: 'name', limit: 100, question: () => 'Ótimo! Para começarmos, como podemos chamar você?' },
   { key: 'company', label: 'Empresa', placeholder: 'Digite o nome da sua empresa...', autocomplete: 'organization', limit: 120, quick: 'Sou profissional autônomo', question: (a) => 'Prazer, ' + firstName(a) + '!\n\nQual é o nome da sua empresa?' },
@@ -292,7 +296,7 @@ function renderStep(advance = false) {
   panel.replaceChildren(node('p', { className: 'error', id: 'answer-error', role: 'alert' }));
 
   if (step.key === 'objective') {
-    if (!writingObjective) quickOptions(Object.entries(objectives), answerObjective, 'Objetivo do contato');
+    if (!writingObjective) quickOptions(Object.entries(objectives).filter(([key]) => key !== 'conhecer'), answerObjective, 'Objetivo do contato');
     else textComposer({ ...step, label: 'Sua mensagem', placeholder: 'Escreva sua mensagem...', limit: 800 }, state.answers.initialMessage, (value) => submitAnswer({ objective: 'mensagem', initialMessage: value }, value), true);
     return;
   }
