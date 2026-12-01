@@ -44,6 +44,7 @@ export function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}
   mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
   const sqliteFile = join(dataRoot, 'leads.sqlite');
   const hasWebhook = env.CONNECT_ENABLE_DELIVERY === 'true' && Boolean(env.CONNECT_WEBHOOK_URL && env.CONNECT_WEBHOOK_SECRET);
+  const publicOrigin = env.CONNECT_PUBLIC_ORIGIN ? new URL(env.CONNECT_PUBLIC_ORIGIN).origin : null;
   const store = openLeadStore(sqliteFile, { webhook: hasWebhook });
   chmodSync(sqliteFile, 0o600);
   const send = notificationWorker(store, dataRoot, env);
@@ -75,7 +76,7 @@ export function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}
       if (address.pathname.startsWith('/api/')) {
         if (req.method !== 'POST') throw new RequestError(405);
         const origin = req.headers.origin;
-        if (origin && origin !== 'http://' + req.headers.host) throw new RequestError(403);
+        if (origin && origin !== (publicOrigin ?? 'http://' + req.headers.host)) throw new RequestError(403);
         if (req.headers['sec-fetch-site'] === 'cross-site') throw new RequestError(403);
         if (address.pathname === '/api/leads') {
           limit(req, res, 'leads', leadLimit);

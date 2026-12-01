@@ -80,6 +80,7 @@ export function notificationWorker(store, directory, env = process.env) {
     busy = true;
     try {
       for (const job of store.pending()) {
+        if (!store.claim(job)) continue;
         let result;
         try { result = await deliver(job); } catch { result = 'erro'; }
         store.mark(job, result);

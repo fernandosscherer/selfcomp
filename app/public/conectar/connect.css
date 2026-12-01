@@ -85,7 +85,8 @@ fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
 .review-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); align-items: center; }
 .review-row dt { font-size: .8rem; font-weight: 700; }
 .review-row dd { grid-column: 1; margin: 0; overflow-wrap: anywhere; }
-.review-row button { grid-column: 2; grid-row: 1 / span 2; font-size: .8rem; }
+.review-row dd:last-child { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+.review-row button { font-size: .8rem; }
 .conversions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 12px; }
 .conversion { display: grid; align-content: start; gap: 6px; text-decoration: none; border: 1px solid #a9b5bb; border-radius: 11px; padding: 13px; color: var(--brand); }
 .conversion:hover { background: var(--subtle); }

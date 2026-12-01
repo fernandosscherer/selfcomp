@@ -52,22 +52,34 @@ function restore() {
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(storageKey)); } catch { return freshState(); }
   if (!draft || Date.now() - draft.updated > config.draftLifetime || !draft.answers || !Number.isInteger(draft.index) || draft.index < 0 || draft.index > steps.length) return freshState();
+  if (params.has('origem') && !draft.pendingSubmission && source.source_cta !== draft.source?.source_cta) {
+    draft.source = source;
+    if (interest && draft.index <= 4) draft.answers.interests = [...new Set([interest, ...draft.answers.interests])];
+  }
   return draft;
 }
 
 let state = restore();
 let editing = false;
 let timer = null;
+let expiry = null;
 let writing = false;
 let saving = false;
 let writingObjective = false;
 
-function store(index = state.index) {
-  state.updated = Date.now();
+function scheduleExpiry() {
+  clearTimeout(expiry);
+  expiry = setTimeout(forgetDraft, Math.max(0, state.updated + config.draftLifetime - Date.now()));
+}
+
+function store(index = state.index, touch = true) {
+  if (touch) state.updated = Date.now();
+  scheduleExpiry();
   try { sessionStorage.setItem(storageKey, JSON.stringify({ ...state, index })); } catch { /* A conversa continua em memória. */ }
 }
 
 function forgetDraft() {
+  clearTimeout(expiry);
   try { sessionStorage.removeItem(storageKey); } catch { /* O armazenamento pode estar indisponível. */ }
 }
 
@@ -131,10 +143,11 @@ function redraw() {
 }
 
 function controls() {
-  back.disabled = saving || Boolean(state.lead) || (state.index === 0 && !editing && !writing && !writingObjective);
+  back.disabled = saving || state.pendingSubmission || Boolean(state.lead) || (state.index === 0 && !editing && !writing && !writingObjective);
   restart.disabled = saving;
-  progress.value = Math.min(steps.length + 1, state.index + 1);
-  progress.setAttribute('aria-valuetext', 'Etapa ' + progress.value + ' de 9');
+  progress.max = config.questionCount + 1;
+  progress.value = Math.min(progress.max, state.index + 1);
+  progress.setAttribute('aria-valuetext', 'Etapa ' + progress.value + ' de ' + progress.max);
 }
 
 function cancelTyping() {
@@ -162,7 +175,8 @@ function submitAnswer(value, label = value) {
   const current = steps[state.index];
   if (typeof value === 'object' && !Array.isArray(value)) Object.assign(state.answers, value);
   else state.answers[current.key] = value;
-  const target = editing ? steps.length : state.index + 1;
+  const wasEditing = editing;
+  const target = wasEditing ? steps.length : state.index + 1;
   event('step_completed', { step: state.index + 1 });
   editing = false;
   writingObjective = false;
@@ -180,6 +194,10 @@ function submitAnswer(value, label = value) {
     cancelTyping();
     state.index = target;
     store();
+    if (wasEditing) {
+      redraw();
+      return;
+    }
     controls();
     bubble(questionLabel(state.index));
     if (state.index === steps.length) showReview();
@@ -296,10 +314,13 @@ function renderStep(advance = false) {
 }
 
 function edit(index) {
+  if (state.pendingSubmission) return;
   editing = true;
   state.index = index;
   writingObjective = false;
-  redraw();
+  bubble(questionLabel(index));
+  controls();
+  renderStep(true);
 }
 
 function contactURL() {
@@ -315,6 +336,7 @@ function showReview() {
   for (const [index, step] of steps.entries()) {
     const control = button('Editar', 'option');
     control.setAttribute('aria-label', 'Editar ' + step.label.toLowerCase());
+    control.disabled = Boolean(state.pendingSubmission);
     control.addEventListener('click', () => edit(index));
     const value = step.key === 'objective' && state.answers.objective === 'mensagem'
       ? objectives.mensagem + ': ' + (state.answers.initialMessage ?? '')
@@ -327,17 +349,23 @@ function showReview() {
     'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial. Consulte nossa ',
     node('a', { href: '/conectar/privacidade.html', target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.',
   ]);
-  const confirm = button('Confirmar e continuar', 'button primary');
+  const confirm = button(state.pendingSubmission ? 'Tentar novamente' : 'Confirmar e continuar', 'button primary');
   confirm.addEventListener('click', () => saveLead(confirm));
   const trap = node('input', { id: 'company-website', className: 'sr-only', name: 'company-website', autocomplete: 'off', tabIndex: -1, 'aria-hidden': 'true' });
   panel.replaceChildren(node('h2', { textContent: 'Confira seus dados' }), summary, privacy, trap,
     node('p', { className: 'error', role: 'alert' }),
-    node('p', { id: 'saving-status', className: 'hint', role: 'status' }), confirm);
+    node('p', { id: 'saving-status', className: 'hint', role: 'status', textContent: state.pendingSubmission ? 'Confirme a tentativa anterior com as mesmas respostas.' : '' }), confirm);
   controls();
 }
 
 async function saveLead(confirm) {
   if (saving || state.lead) return;
+  const repeated = Boolean(state.pendingSubmission);
+  state.pendingSubmission ??= {
+    sessionId: state.sessionId, answers: state.answers, source: state.source,
+    privacyVersion: config.privacyVersion, companyWebsite: $('#company-website').value,
+  };
+  store();
   saving = true;
   confirm.disabled = true;
   controls();
@@ -345,13 +373,18 @@ async function saveLead(confirm) {
   panel.querySelector('.error').replaceChildren();
   $('#saving-status').textContent = 'Estamos registrando suas informações...';
   try {
-    const response = await api('/api/leads', {
-      sessionId: state.sessionId, answers: state.answers, source: state.source, privacyVersion: config.privacyVersion, companyWebsite: $('#company-website').value,
-    });
-    if (!response.ok) throw new Error('Registro indisponível');
+    const response = await api('/api/leads', state.pendingSubmission);
+    if (!response.ok) {
+      if (!repeated && [400, 403, 415, 422, 429].includes(response.status)) {
+        delete state.pendingSubmission;
+        store();
+      }
+      throw new Error('Registro indisponível');
+    }
     const lead = await response.json();
     if (!lead.id || !lead.conversionToken) throw new Error('Registro não confirmado');
     state.lead = lead;
+    delete state.pendingSubmission;
     forgetDraft();
     showCompletion();
     return;
@@ -365,9 +398,9 @@ async function saveLead(confirm) {
   } finally {
     saving = false;
     confirm.disabled = false;
-    for (const control of panel.querySelectorAll('.review button')) control.disabled = false;
+    for (const control of panel.querySelectorAll('.review button')) control.disabled = Boolean(state.pendingSubmission);
     const status = $('#saving-status');
-    if (status) status.textContent = '';
+    if (status) status.textContent = state.pendingSubmission ? 'Tente novamente com as mesmas respostas para confirmar o registro.' : '';
     controls();
   }
 }
@@ -396,7 +429,7 @@ function showCompletion() {
 }
 
 back.addEventListener('click', () => {
-  if (saving || state.lead) return;
+  if (saving || state.lead || state.pendingSubmission) return;
   if (writingObjective) writingObjective = false;
   else if (writing) cancelTyping();
   else if (!editing) state.index = Math.max(0, state.index - 1);
@@ -427,6 +460,6 @@ dialog.addEventListener('close', () => {
 for (const item of document.querySelectorAll('.institution li')) item.prepend(icon('check'));
 chat.style.setProperty('--typing-cycle', config.typingCycle + 'ms');
 chat.style.setProperty('--fade-time', config.fadeDuration + 'ms');
-store();
+store(state.index, false);
 event('connect_started');
 redraw();

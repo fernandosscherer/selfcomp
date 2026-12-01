@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { config, maskPhone, normalizePhone } from '../public/conectar/config.js';
+import { config, maskPhone, normalizePhone, validEmail } from '../public/conectar/config.js';
 import { createConnectServer } from './server.mjs';
 import { openLeadStore } from './leads.mjs';
 import { mailContent } from './notifications.mjs';
@@ -47,6 +47,9 @@ test('formata e normaliza telefones nacionais e preserva internacionais', () => 
   assert.equal(normalizePhone('+1 202 555 0102'), '+12025550102');
   assert.equal(normalizePhone('+'), null);
   assert.equal(normalizePhone('abc51 99999-0102'), null);
+  assert.equal(validEmail('pessoa..teste@example.invalid'), false);
+  assert.equal(validEmail('pessoa@-example.invalid'), false);
+  assert.equal(validEmail('pessoa+teste@example.invalid'), true);
 });
 
 test('registro transacional, repetição e conversão com identificador seguro', async (t) => {
@@ -116,5 +119,20 @@ test('persistência e falha da notificação preservam o lead e permitem nova te
     assert.ok(!html.includes('<tag>'));
   } finally {
     reopened.db.close();
+  }
+});
+
+test('uma notificação é reservada por apenas um processo', async (t) => {
+  const { store, directory, post } = await start(t);
+  const response = await post('/api/leads', example());
+  assert.equal(response.status, 201);
+  const other = openLeadStore(join(directory, 'leads.sqlite'));
+  try {
+    const job = other.pending()[0];
+    assert.equal(store.claim(job), true);
+    assert.equal(other.claim(job), false);
+    assert.equal(other.pending().length, 0);
+  } finally {
+    other.db.close();
   }
 });

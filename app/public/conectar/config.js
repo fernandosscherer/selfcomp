@@ -3,6 +3,7 @@ export const config = Object.freeze({
   typingDelay: 3000,
   typingCycle: 1200,
   fadeDuration: 250,
+  questionCount: 8,
   draftLifetime: 60 * 60 * 1000,
   privacyVersion: 'homologacao-2027-01',
   whatsapp: 'https://wa.me/5551993696153',
@@ -36,7 +37,7 @@ export const services = {
 };
 
 export const attributionKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
-export const ctaSources = ['menu', 'hero', 'solucoes', 'deskai', 'rodape', 'flutuante', 'agendar', 'diagnostico', 'direto'];
+export const ctaSources = ['menu', 'hero', 'solucoes', 'automacao', 'infraops', 'gestao', 'sites', 'deskai', 'rodape', 'flutuante', 'agendar', 'diagnostico', 'direto'];
 
 export function normalizePhone(value) {
   if (typeof value !== 'string') return null;
@@ -62,5 +63,11 @@ export function maskPhone(value) {
 }
 
 export function validEmail(value) {
-  return typeof value === 'string' && value.length <= 254 && /^[a-z\d.!#$%&\x27*+/=?^_\x60{|}~-]+@[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(value);
+  if (typeof value !== 'string' || value.length > 254) return false;
+  const [local, domain, extra] = value.split('@');
+  if (!local || !domain || extra !== undefined || local.length > 64) return false;
+  const atom = /^[a-z\d!#$%&\x27*+/=?^_\x60{|}~-]+$/i;
+  const domainLabel = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i;
+  const labels = domain.split('.');
+  return local.split('.').every((part) => atom.test(part)) && labels.length > 1 && labels.every((part) => domainLabel.test(part));
 }

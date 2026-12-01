@@ -87,7 +87,7 @@ export function openLeadStore(path, settings = {}) {
     const details = clean(answers.details, 1200, true);
     const objective = answers.objective;
     const interests = Array.isArray(answers.interests) ? [...new Set(answers.interests)] : [];
-    if (!name || !company || !sector || !validEmail(email) || !phone || !Object.hasOwn(objectives, objective)
+    if (!name || !company || !sector || !validEmail(email) || !phone || (typeof objective !== 'string' || !Object.hasOwn(objectives, objective))
       || (objective === 'mensagem' && !initialMessage) || !interests.length || interests.some((key) => typeof key !== 'string' || !Object.hasOwn(services, key))) {
       event(sessionId, 'lead_error');
       throw new RequestError(422);
@@ -136,7 +136,7 @@ export function openLeadStore(path, settings = {}) {
   function record(body) {
     const { sessionId, type, step } = body;
     if (!uuidPattern.test(sessionId ?? '') || !['connect_started', 'step_completed', 'connect_restarted', 'lead_error'].includes(type)) throw new RequestError(422);
-    if (type === 'step_completed' && (!Number.isInteger(step) || step < 1 || step > 8)) throw new RequestError(422);
+    if (type === 'step_completed' && (!Number.isInteger(step) || step < 1 || step > config.questionCount)) throw new RequestError(422);
     event(sessionId, type, type === 'step_completed' ? step : 0);
   }
 
@@ -144,13 +144,21 @@ export function openLeadStore(path, settings = {}) {
     return statement("SELECT * FROM outbox WHERE status='pendente' AND retry_at<=? ORDER BY retry_at LIMIT 8").all(Date.now());
   }
 
+  function claim(job) {
+    const now = Date.now();
+    return Boolean(statement("UPDATE outbox SET retry_at=? WHERE id=? AND status='pendente' AND retry_at<=?")
+      .run(now + 120_000, job.id, now).changes);
+  }
+
   function mark(job, outcome) {
     const attempts = job.attempts + 1;
     const state = outcome === 'erro' && attempts < 5 ? 'pendente' : outcome;
-    statement('UPDATE outbox SET status=?, attempts=?, retry_at=? WHERE id=?').run(state, attempts, Date.now() + 30_000 * 2 ** (attempts - 1), job.id);
-    if (job.kind === 'email') statement('UPDATE leads SET email_notification_status=? WHERE id=?').run(outcome, job.lead_id);
-    else if (job.event === 'lead.created') statement('UPDATE leads SET webhook_status=? WHERE id=?').run(outcome, job.lead_id);
+    transaction(() => {
+      statement('UPDATE outbox SET status=?, attempts=?, retry_at=? WHERE id=?').run(state, attempts, Date.now() + 30_000 * 2 ** (attempts - 1), job.id);
+      if (job.kind === 'email') statement('UPDATE leads SET email_notification_status=? WHERE id=?').run(outcome, job.lead_id);
+      else if (job.event === 'lead.created') statement('UPDATE leads SET webhook_status=? WHERE id=?').run(outcome, job.lead_id);
+    });
   }
 
-  return { db, register, record, convert, pending, mark, lead: (id) => getLead.get(id) };
+  return { db, register, record, convert, pending, claim, mark, lead: (id) => getLead.get(id) };
 }
