@@ -61,7 +61,7 @@ export async function mysqlDatabase(env) {
   if ((!DB_HOST && !CONNECT_DB_SOCKET) || !DB_USER || DB_PASSWORD === undefined || !DB_NAME
     || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Configuração do banco incompleta.');
   const pool = createPool({
-    host: DB_HOST, port, socketPath: CONNECT_DB_SOCKET, user: DB_USER, password: DB_PASSWORD, database: DB_NAME,
+    host: DB_HOST === 'localhost' ? '127.0.0.1' : DB_HOST, port, socketPath: CONNECT_DB_SOCKET, user: DB_USER, password: DB_PASSWORD, database: DB_NAME,
     charset: 'utf8mb4', connectionLimit: 4, queueLimit: 20, connectTimeout: 5000, timezone: 'Z',
   });
   try {

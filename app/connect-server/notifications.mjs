@@ -23,7 +23,7 @@ export function mailContent(lead) {
     .map(([key, val]) => '<dt style="font-weight:700">' + escape(key) + '</dt><dd style="margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere">' + escape(val || '—') + '</dd>').join('') + '</dl>').join('');
   const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:16px;background:#f8f7f4;color:#26343e;font:16px/1.5 Arial,sans-serif"><main style="max-width:620px;margin:auto;padding:20px;background:#fff"><h1 style="font-size:23px;color:#182f40">Novo contato comercial</h1><p>Recebido pelo site da Selfcomp.</p>' + blocks + '<p><a style="color:#96390e" href="' + escape(whatsapp) + '">Conversar pelo WhatsApp</a> · <a style="color:#96390e" href="' + escape(contact) + '">Responder por e-mail</a></p></main></body></html>';
   return {
-    subject: '[Selfcomp Connect] Novo lead — ' + lead.company + ' — ' + label,
+    subject: 'Novo contato Selfcomp - ' + String(lead.name).replace(/[\r\n]+/g, ' ').trim(),
     text: text + '\n\nWhatsApp: ' + whatsapp + '\nE-mail: ' + contact, html, replyTo: lead.email,
   };
 }

@@ -127,3 +127,16 @@ dialog::backdrop { background: #182f4070; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Redução uniforme de 1px na tipografia da conversa. */
+.chat { font-size: calc(1rem - 1px); }
+.chat .identity { font-size: calc(.78rem - 1px); }
+.chat h1 { font-size: calc(clamp(1.42rem, 3vw, 2.05rem) - 1px); }
+.chat .chat-status, .chat .tools button, .chat .hint, .chat .preview,
+.chat .review-row dt, .chat .review-row button { font-size: calc(.8rem - 1px); }
+.chat .bubble .speaker { font-size: calc(.75rem - 1px); }
+.chat .option, .chat .button, .chat .error, .chat .conversion p { font-size: calc(.86rem - 1px); }
+.chat .compose input, .chat .compose textarea { font-size: calc(1rem - 1px); }
+#restart-dialog { font-size: calc(1rem - 1px); }
+#restart-dialog h2 { font-size: calc(1.5rem - 1px); }
+#restart-dialog .button { font-size: calc(.86rem - 1px); }

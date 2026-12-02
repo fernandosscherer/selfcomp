@@ -41,7 +41,7 @@ async function bodyJSON(req) {
 
 export async function createConnectServer({ directory, env = {}, leadLimit = 20 } = {}) {
   const production = env.CONNECT_MODE === 'production';
-  const driver = env.CONNECT_DB_DRIVER ?? 'sqlite';
+  const driver = env.CONNECT_DB_DRIVER ?? (env.DB_NAME ? 'mysql' : 'sqlite');
   const dataRoot = resolve(directory ?? join(root, '.connect-data'));
   const siteRoot = resolve(root, 'dist');
   if (dataRoot === siteRoot || dataRoot.startsWith(siteRoot + sep)) throw new Error('Dados privados fora do diretório público.');
