@@ -132,11 +132,14 @@ function button(label, className = 'button secondary', type = 'button') {
 
 function bubble(text, visitor = false) {
   messages.append(node('div', { className: visitor ? 'bubble visitor' : 'bubble', 'aria-label': visitor ? 'Você' : $('#chat-title').textContent, textContent: text }));
-  scrollMessages();
 }
 
+let scrollFrame;
 function scrollMessages() {
-  messages.scrollTo({ top: messages.scrollHeight, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = requestAnimationFrame(() => {
+    messages.scrollTo({ top: messages.scrollHeight, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  });
 }
 
 function answerLabel(step) {
@@ -160,6 +163,7 @@ function redraw() {
   controls();
   if (state.index === steps.length) showReview();
   else renderStep();
+  scrollMessages();
 }
 
 function controls() {
@@ -176,6 +180,7 @@ function cancelTyping() {
   timer = null;
   writing = false;
   chat.removeAttribute('data-typing');
+  panel.inert = false;
   status.textContent = 'Assistente virtual';
   messages.querySelector('.typing')?.remove();
 }
@@ -202,7 +207,8 @@ function submitAnswer(value, label = value) {
   editing = false;
   writingObjective = false;
   bubble(label, true);
-  panel.replaceChildren();
+  messages.focus({ preventScroll: true });
+  panel.inert = true;
   chat.setAttribute('data-typing', '');
   status.textContent = 'Digitando...';
   writing = true;
@@ -242,7 +248,7 @@ function feedback(message, field) {
   const error = panel.querySelector('.error');
   error.textContent = message;
   field?.setAttribute('aria-invalid', 'true');
-  field?.focus();
+  field?.focus({ preventScroll: true });
 }
 
 function textComposer(step, preset, receive, focus) {
@@ -309,11 +315,16 @@ function renderInterests() {
 }
 
 function renderStep(advance = false) {
+  chat.classList.remove('is-review', 'is-complete');
+  panel.scrollTop = 0;
   const step = steps[state.index];
   panel.replaceChildren(node('p', { className: 'error', id: 'answer-error', role: 'alert' }));
 
   if (step.key === 'objective') {
-    if (!writingObjective) quickOptions(Object.entries(objectives).filter(([key]) => key !== 'conhecer'), answerObjective, 'Objetivo do contato');
+    if (!writingObjective) {
+      const choices = quickOptions(Object.entries(objectives).filter(([key]) => key !== 'conhecer'), answerObjective, 'Objetivo do contato');
+      if (advance) choices.querySelector('button').focus({ preventScroll: true });
+    }
     else textComposer({ ...step, label: 'Sua mensagem', placeholder: 'Escreva sua mensagem...', limit: 800 }, state.answers.initialMessage, (value) => submitAnswer({ objective: 'mensagem', initialMessage: value }, value), true);
     return;
   }
@@ -344,6 +355,7 @@ function edit(index) {
   bubble(questionLabel(index));
   controls();
   renderStep(true);
+  scrollMessages();
 }
 
 function contactURL() {
@@ -372,6 +384,9 @@ function makeSummary() {
 }
 
 function showReview() {
+  const moveFocus = chat.contains(document.activeElement);
+  chat.classList.add('is-review');
+  const heading = node('h2', { textContent: 'Confira seus dados', tabIndex: -1 });
   const summary = makeSummary();
   const privacyNotice = node('p', { className: 'hint' }, [
     'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial.',
@@ -380,7 +395,7 @@ function showReview() {
   const confirm = button(!privacy ? 'Carregar política de privacidade' : state.pendingSubmission ? 'Tentar novamente' : 'Confirmar e continuar', 'button primary');
   confirm.addEventListener('click', () => saveLead(confirm));
   const trap = node('input', { id: 'company-website', className: 'sr-only', name: 'company-website', autocomplete: 'off', tabIndex: -1, 'aria-hidden': 'true' });
-  panel.replaceChildren(node('h2', { textContent: 'Confira seus dados' }), summary, privacyNotice, trap,
+  panel.replaceChildren(heading, summary, privacyNotice, trap,
     node('p', { className: 'error', role: 'alert' }),
     node('p', { id: 'saving-status', className: 'hint', role: 'status', textContent: state.pendingSubmission ? 'Confirme a tentativa anterior com as mesmas respostas.' : '' }), confirm);
   controls();
@@ -471,6 +486,7 @@ function conversion(label, description, artwork, href, action) {
 }
 
 function showCompletion() {
+  chat.classList.remove('is-review');
   chat.classList.add('is-complete');
   const heading = node('h2', { className: 'complete-title', textContent: 'Obrigado, ' + firstName(state.answers) + '!', tabIndex: -1 });
   const badge = node('div', { className: 'complete-icon', 'aria-hidden': 'true' }, [icon('check')]);
@@ -484,7 +500,8 @@ function showCompletion() {
     ]),
     node('h3', { textContent: 'Seus dados', className: 'complete-edit' }), summary,
     node('p', { className: 'hint' }, [node('a', { href: '/', textContent: 'Voltar ao site da Selfcomp' })]));
-  heading.focus();
+  panel.scrollTop = 0;
+  heading.focus({ preventScroll: true });
   controls();
 }
 
@@ -516,7 +533,7 @@ dialog.addEventListener('close', () => {
   store();
   event('connect_started');
   redraw();
-  restart.focus();
+  $('.tools summary').focus({ preventScroll: true });
 });
 
 chat.style.setProperty('--typing-cycle', config.typingCycle + 'ms');

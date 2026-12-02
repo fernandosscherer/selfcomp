@@ -22,3 +22,50 @@
 .chat .complete-title { font-size: calc(1.4rem - 2px); }
 .chat .panel h2:not(.complete-title), #restart-dialog h2 { font-size: calc(1.5rem - 2px); }
 .chat .complete-edit { font-size: calc(1.17rem - 2px); }
+
+/* O histórico e a área de resposta rolam dentro de uma janela estável. */
+.chat {
+  block-size: min(720px, calc(100dvh - 160px));
+  min-block-size: 360px;
+  max-block-size: none;
+  overflow-anchor: none;
+}
+.chat-head, .progress-wrap, .chat .preview { flex: none; }
+.messages {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow-anchor: none;
+}
+.bubble { flex: none; }
+.panel {
+  flex: 0 1 auto;
+  max-block-size: 48%;
+  min-block-size: 0;
+  overscroll-behavior: contain;
+  padding-bottom: 4px;
+}
+.panel .compose {
+  position: sticky;
+  bottom: 0;
+  padding-block: 4px;
+  background: #fff;
+}
+.chat[data-typing] .panel { opacity: .56; }
+.chat.is-review .messages { display: none; }
+.chat.is-review .panel, .chat.is-complete .panel {
+  flex: 1 1 0;
+  max-block-size: none;
+}
+@media (max-width: 820px) {
+  .chat { block-size: calc(100dvh - 102px); min-block-size: min(300px, calc(100dvh - 102px)); }
+}
+@media (max-height: 540px) and (max-width: 820px) {
+  .chat { block-size: calc(100dvh - 62px); min-block-size: min(250px, calc(100dvh - 62px)); }
+  .progress-wrap { padding-bottom: 8px; }
+  .panel { padding-top: 8px; }
+  .chat .options { max-block-size: min(21dvh, 130px); }
+}
+@media (pointer: coarse) {
+  /* O Safari amplia a página ao focar campos menores que 16 px. */
+  .chat .compose input, .chat .compose textarea { font-size: 1rem; }
+}
