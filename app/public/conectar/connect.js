@@ -131,7 +131,7 @@ function button(label, className = 'button secondary', type = 'button') {
 }
 
 function bubble(text, visitor = false) {
-  messages.append(node('div', { className: visitor ? 'bubble visitor' : 'bubble', 'aria-label': visitor ? 'Você' : 'Selfcomp', textContent: text }));
+  messages.append(node('div', { className: visitor ? 'bubble visitor' : 'bubble', 'aria-label': visitor ? 'Você' : $('#chat-title').textContent, textContent: text }));
   scrollMessages();
 }
 
