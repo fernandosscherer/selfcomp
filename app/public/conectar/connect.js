@@ -131,9 +131,7 @@ function button(label, className = 'button secondary', type = 'button') {
 }
 
 function bubble(text, visitor = false) {
-  messages.append(node('div', { className: visitor ? 'bubble visitor' : 'bubble' }, [
-    node('span', { className: 'speaker', textContent: visitor ? 'Você' : config.company }), text,
-  ]));
+  messages.append(node('div', { className: visitor ? 'bubble visitor' : 'bubble', 'aria-label': visitor ? 'Você' : 'Selfcomp', textContent: text }));
   scrollMessages();
 }
 
@@ -165,8 +163,9 @@ function redraw() {
 }
 
 function controls() {
-  back.disabled = saving || state.pendingSubmission || Boolean(state.lead) || (state.index === 0 && !editing && !writing && !writingObjective);
-  restart.disabled = saving;
+  back.disabled = saving || state.pendingSubmission || (Boolean(state.lead) && !state.updating) || (state.index === 0 && !editing && !writing && !writingObjective);
+  restart.disabled = saving || Boolean(state.pendingSubmission) || Boolean(state.lead);
+  $('#progress-text').textContent = 'Etapa ' + Math.min(config.questionCount + 1, state.index + 1) + ' de ' + (config.questionCount + 1);
   progress.max = config.questionCount + 1;
   progress.value = Math.min(progress.max, state.index + 1);
   progress.setAttribute('aria-valuetext', 'Etapa ' + progress.value + ' de ' + progress.max);
@@ -177,7 +176,7 @@ function cancelTyping() {
   timer = null;
   writing = false;
   chat.removeAttribute('data-typing');
-  status.textContent = 'Assistente automatizado';
+  status.textContent = 'Assistente virtual';
   messages.querySelector('.typing')?.remove();
 }
 
@@ -273,7 +272,7 @@ function textComposer(step, preset, receive, focus) {
     if (!value && step.key !== 'details') return feedback('Preencha este campo para continuar.', input);
     if (step.key === 'email' && !validEmail(value)) return feedback('Confira se o e-mail foi digitado corretamente.', input);
     if (step.key === 'phone' && !normalizePhone(value)) return feedback('Informe um telefone com DDD ou número internacional iniciado por + e código do país.', input);
-    receive(value);
+    receive(step.key === 'name' ? value.replace(/\s+/g, ' ') : value);
   });
   panel.append(form);
   if (focus) input.focus({ preventScroll: true });
@@ -337,6 +336,8 @@ function renderStep(advance = false) {
 
 function edit(index) {
   if (state.pendingSubmission) return;
+  if (state.lead) state.updating = true;
+  chat.classList.remove('is-complete');
   editing = true;
   state.index = index;
   writingObjective = false;
@@ -353,7 +354,7 @@ function contactURL() {
   return url.href;
 }
 
-function showReview() {
+function makeSummary() {
   const summary = node('dl', { className: 'review' });
   for (const [index, step] of steps.entries()) {
     const control = button('Editar', 'option');
@@ -367,6 +368,11 @@ function showReview() {
       node('dt', { textContent: step.label }), node('dd', { textContent: value ?? '' }), node('dd', {}, [control]),
     ]));
   }
+  return summary;
+}
+
+function showReview() {
+  const summary = makeSummary();
   const privacyNotice = node('p', { className: 'hint' }, [
     'Seus dados serão utilizados pela Selfcomp para responder à sua solicitação e dar continuidade ao atendimento comercial.',
     ...(privacy ? [' Consulte nossa ', node('a', { href: privacy.url, target: '_blank', rel: 'noopener', textContent: 'Política de Privacidade' }), '.'] : []),
@@ -381,7 +387,7 @@ function showReview() {
 }
 
 async function saveLead(confirm) {
-  if (saving || state.lead) return;
+  if (saving || (state.lead && !state.updating)) return;
   if (!privacy) {
     saving = true;
     confirm.disabled = true;
@@ -401,6 +407,7 @@ async function saveLead(confirm) {
   state.pendingSubmission ??= {
     sessionId: state.sessionId, answers: state.answers, source: state.source,
     privacyVersion: privacy.version, companyWebsite: $('#company-website').value,
+    ...(state.updating ? { updateToken: state.lead.conversionToken, updateId: crypto.randomUUID().replaceAll('-', '') } : {}),
   };
   store();
   saving = true;
@@ -430,6 +437,7 @@ async function saveLead(confirm) {
     const lead = await response.json();
     if (!lead.id || !lead.conversionToken) throw new Error('Registro não confirmado');
     state.lead = lead;
+    state.updating = false;
     delete state.pendingSubmission;
     forgetDraft();
     showCompletion();
@@ -463,19 +471,26 @@ function conversion(label, description, artwork, href, action) {
 }
 
 function showCompletion() {
-  const heading = node('h2', { textContent: 'Vamos dar o próximo passo, ' + firstName(state.answers) + '?', tabIndex: -1 });
-  panel.replaceChildren(heading, node('p', { className: 'hint', textContent: 'Recebemos suas informações. Agora podemos conversar sobre as melhores oportunidades para melhorar a produtividade e os resultados da sua empresa.' }),
+  chat.classList.add('is-complete');
+  const heading = node('h2', { className: 'complete-title', textContent: 'Obrigado, ' + firstName(state.answers) + '!', tabIndex: -1 });
+  const badge = node('div', { className: 'complete-icon', 'aria-hidden': 'true' }, [icon('check')]);
+  const summary = makeSummary();
+  summary.classList.add('complete-summary');
+  panel.replaceChildren(badge, heading,
+    node('p', { className: 'hint', textContent: 'Recebemos suas informações. Agora podemos conversar sobre as melhores oportunidades para melhorar a produtividade e os resultados da sua empresa.' }),
     node('div', { className: 'conversions' }, [
       conversion('Agendar diagnóstico', 'Escolha um horário para conversar com um especialista da Selfcomp.', 'calendar-days', config.calendly, 'calendly'),
       conversion('Conversar pelo WhatsApp', 'Fale direto com nossa equipe.', 'message-circle', contactURL(), 'whatsapp'),
     ]),
+    node('h3', { textContent: 'Seus dados', className: 'complete-edit' }), summary,
     node('p', { className: 'hint' }, [node('a', { href: '/', textContent: 'Voltar ao site da Selfcomp' })]));
   heading.focus();
   controls();
 }
 
 back.addEventListener('click', () => {
-  if (saving || state.lead || state.pendingSubmission) return;
+  $('.tools').open = false;
+  if (saving || (state.lead && !state.updating) || state.pendingSubmission) return;
   if (writingObjective) writingObjective = false;
   else if (writing) cancelTyping();
   else if (!editing) state.index = Math.max(0, state.index - 1);
@@ -486,6 +501,7 @@ back.addEventListener('click', () => {
 });
 
 restart.addEventListener('click', () => {
+  $('.tools').open = false;
   dialog.returnValue = '';
   dialog.showModal();
 });
@@ -503,7 +519,6 @@ dialog.addEventListener('close', () => {
   restart.focus();
 });
 
-for (const item of document.querySelectorAll('.institution li')) item.prepend(icon('check'));
 chat.style.setProperty('--typing-cycle', config.typingCycle + 'ms');
 chat.style.setProperty('--fade-time', config.fadeDuration + 'ms');
 store(state.index, false);

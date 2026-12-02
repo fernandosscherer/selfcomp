@@ -101,6 +101,23 @@ test('registro transacional, repetição e conversão com identificador seguro',
   assert.ok(email.includes('Reply-To: ficticio@example.invalid'));
 });
 
+test('edição autenticada atualiza o mesmo contato e repetição não duplica notificações', async (t) => {
+  const { post, store } = await start(t);
+  const original = example();
+  const created = await (await post('/api/leads', original)).json();
+  const edit = { ...original, answers: { ...original.answers, name: 'Pessoa Corrigida' }, updateToken: created.conversionToken, updateId: randomUUID().replaceAll('-', '') };
+  assert.equal((await post('/api/leads', { ...edit, updateToken: 'a'.repeat(64) })).status, 404);
+  const first = await post('/api/leads', edit);
+  const second = await post('/api/leads', edit);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 200);
+  assert.equal((await first.json()).id, created.id);
+  assert.equal((await second.json()).id, created.id);
+  assert.equal((await store.lead(created.id)).name, 'Pessoa Corrigida');
+  const jobs = await store.query((query) => query.all('SELECT event FROM outbox WHERE lead_id=?', [created.id]));
+  assert.equal(jobs.length, 2);
+});
+
 test('validação, proteção contra spam, requisição externa e limite', async (t) => {
   const { post, store } = await start(t, { leadLimit: 4 });
   const body = example();

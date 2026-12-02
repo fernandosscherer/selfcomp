@@ -65,7 +65,7 @@ export function notificationWorker(store, directory, env = process.env) {
 
     if (!webhook) return 'erro';
     const timestamp = String(Date.now());
-    const payload = JSON.stringify({ id: job.id, event: job.event, lead: {
+    const payload = JSON.stringify({ id: job.id, event: job.event.startsWith('u:') ? 'lead.updated' : job.event, lead: {
       id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, company: lead.company,
       business_sector: lead.business_sector, contact_objective: lead.contact_objective,
       interests: JSON.parse(lead.interests), message: lead.message, source_cta: lead.source_cta, created_at: lead.created_at,

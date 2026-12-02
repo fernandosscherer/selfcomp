@@ -82,11 +82,13 @@ export async function openLeadStore(path, settings = {}) {
   }, true);
 
   async function register(body) {
-    const { sessionId, answers = {}, source = {}, privacyVersion, companyWebsite } = body;
+    const { sessionId, answers = {}, source = {}, privacyVersion, companyWebsite, updateToken, updateId } = body;
+    const updating = updateToken !== undefined || updateId !== undefined;
+    if (updating && (typeof updateToken !== 'string' || !/^[0-9a-f]{64}$/.test(updateToken) || typeof updateId !== 'string' || !/^[0-9a-f]{32}$/.test(updateId))) throw new RequestError(422);
     if (typeof sessionId !== 'string' || !uuidPattern.test(sessionId) || companyWebsite) throw new RequestError(422);
     if (privacyVersion !== (settings.privacyVersion ?? config.privacyVersion)) {
       const stored = await database.query((query) => query.get('SELECT id, privacy_notice_version FROM leads WHERE session_id = ?', [sessionId]));
-      if (stored?.privacy_notice_version === privacyVersion) {
+      if (!updating && stored?.privacy_notice_version === privacyVersion) {
         return { id: stored.id, conversionToken: token(stored.id, sessionId), duplicate: true };
       }
       throw new RequestError(409);
@@ -108,8 +110,19 @@ export async function openLeadStore(path, settings = {}) {
     }
 
     return database.transaction(async (query) => {
-      const id = randomUUID();
       const now = new Date().toISOString();
+      if (updating) {
+        const existing = await query.get('SELECT id, session_id FROM leads WHERE session_id = ?' + database.lock, [sessionId]);
+        if (!existing || !timingSafeEqual(Buffer.from(updateToken, 'hex'), Buffer.from(token(existing.id, sessionId), 'hex'))) throw new RequestError(404);
+        const editEvent = 'u:' + updateId;
+        const already = await query.get('SELECT id FROM outbox WHERE lead_id=? AND kind=? AND event=?', [existing.id, 'email', editEvent]);
+        if (already) return { id: existing.id, conversionToken: token(existing.id, sessionId), duplicate: true };
+        await query.run('UPDATE leads SET name=?, company=?, business_sector=?, email=?, phone=?, contact_objective=?, interests=?, message=?, updated_at=?, email_notification_status=? WHERE id=?', [name, company, sector, email, phone, objective, JSON.stringify(interests), [objective === 'mensagem' && initialMessage, details].filter(Boolean).join('\n\n'), now, 'pendente', existing.id]);
+        await outbox(query, existing.id, 'email', editEvent);
+        if (settings.webhook) await outbox(query, existing.id, 'webhook', editEvent);
+        return { id: existing.id, conversionToken: token(existing.id, sessionId), duplicate: false };
+      }
+      const id = randomUUID();
       const lead = {
         id, session_id: sessionId, created_at: now, updated_at: now, name, company, business_sector: sector, email, phone,
         contact_objective: objective, interests: JSON.stringify(interests),

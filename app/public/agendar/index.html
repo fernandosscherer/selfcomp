@@ -7,59 +7,39 @@
   <meta name="referrer" content="no-referrer">
   <title>Vamos conversar? | Selfcomp Tecnologia</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/conectar/connect.css">
+  <link rel="stylesheet" href="/conectar/connect.css?v=20261202b">
 </head>
 <body>
   <header class="site-header shell">
-    <a href="/"><img src="/assets/selfcomp-azul.png" width="427" height="96" alt="Selfcomp Tecnologia"></a>
-    <a class="return" href="/">Voltar ao site</a>
+    <a href="/" class="wordmark" aria-label="Selfcomp Tecnologia, início">selfcomp<span>.</span></a>
+    <a class="return" href="/">Voltar ao site <span aria-hidden="true">↗</span></a>
   </header>
   <main class="layout shell">
     <aside class="institution" aria-labelledby="institution-title">
-      <h2 id="institution-title">Grandes resultados começam com uma conversa.</h2>
-      <p>Conte um pouco sobre sua empresa. Vamos entender como podemos ajudar sua equipe a trabalhar melhor, reduzir custos e melhorar seus resultados.</p>
-      <ul>
-        <li>Atendimento especializado</li>
-        <li>Soluções personalizadas para sua empresa</li>
-        <li>Diagnóstico gratuito</li>
-        <li>Segurança e privacidade dos dados</li>
-      </ul>
-      <p class="slogan">Tecnologia que gera resultados.</p>
+      <p class="eyebrow">DIAGNÓSTICO EMPRESARIAL</p>
+      <h2 id="institution-title">Grandes resultados começam com uma <span>conversa.</span></h2>
+      <p class="institution-copy">Conte um pouco sobre sua empresa. Vamos entender como podemos ajudar sua equipe a trabalhar melhor, reduzir custos e melhorar seus resultados.</p>
+      <figure class="editorial"><img src="/conectar/conversa-editorial.webp" width="960" height="720" alt="Duas pessoas conversam em um ambiente de trabalho acolhedor."></figure>
+      <p class="institution-footer"><span></span>Tecnologia que gera resultados.</p>
     </aside>
-
     <section class="chat" aria-labelledby="chat-title">
       <header class="chat-head">
         <div class="chat-identity">
           <img class="chat-avatar" src="/conectar/avatar-atendimento.webp" width="50" height="50" alt="">
-          <div>
-            <p class="identity">Selfcomp — Assistente de contato</p>
-            <h1 id="chat-title">Vamos conversar?</h1>
-            <p id="status" class="chat-status" role="status">Assistente automatizado</p>
-          </div>
+          <div><h1 id="chat-title">Selfcomp</h1><p id="status" class="chat-status" role="status">Assistente virtual</p></div>
         </div>
-        <div class="tools">
-          <button type="button" id="back" disabled>Voltar</button>
-          <button type="button" id="restart">Reiniciar</button>
-        </div>
-        <progress id="progress" max="9" value="1" aria-label="Etapa da conversa"></progress>
+        <details class="tools"><summary aria-label="Opções da conversa"><span aria-hidden="true">•••</span></summary><div class="tools-menu"><button type="button" id="back" disabled>Voltar</button><button type="button" id="restart">Reiniciar conversa</button></div></details>
       </header>
-
+      <div class="progress-wrap"><div class="progress-label"><span>Sua conversa</span><span id="progress-text">Etapa 1 de 9</span></div><progress id="progress" max="9" value="1" aria-label="Progresso da conversa"></progress></div>
       <div class="messages" id="messages" role="log" aria-label="Histórico de mensagens" tabindex="0"></div>
       <section class="panel" id="panel" aria-label="Responder"></section>
       <p class="preview"><span id="privacy-preview">Homologação local · use dados fictícios. </span><a id="privacy-link" href="/conectar/privacidade.html" target="_blank" rel="noopener">Aviso de privacidade</a></p>
       <noscript><p class="noscript">Ative o JavaScript para conversar com a Selfcomp.</p></noscript>
     </section>
   </main>
-
-  <dialog id="restart-dialog" aria-labelledby="restart-title">
-    <h2 id="restart-title">Deseja reiniciar a conversa?</h2>
-    <p>As informações ainda não enviadas serão descartadas.</p>
-    <form method="dialog" class="actions">
-      <button class="button secondary" value="cancel" autofocus>Continuar conversa</button>
-      <button class="button primary" value="restart">Reiniciar</button>
-    </form>
-  </dialog>
-  <script type="module" src="/conectar/connect.js"></script>
-</body>
-</html>
+  <dialog id="restart-dialog" aria-labelledby="restart-title"><h2 id="restart-title">Deseja reiniciar a conversa?</h2><p>As informações ainda não enviadas serão descartadas.</p><form method="dialog" class="actions"><button class="button secondary" value="cancel" autofocus>Continuar conversa</button><button class="button primary" value="restart">Reiniciar</button></form></dialog>
+  <script type="module" src="/conectar/connect.js?v=20261202b"></script>
+</body></html>
