@@ -14,7 +14,7 @@ export function mailContent(lead) {
   const groups = {
     'Dados do contato': { Nome: lead.name, Empresa: lead.company, Segmento: lead.business_sector, 'E-mail': lead.email, Telefone: lead.phone },
     'Interesse comercial': { Objetivo: label, Soluções: interests, Necessidade: lead.message },
-    Origem: { Página: lead.source_page, CTA: lead.source_cta, Campanha: lead.utm_campaign, 'Data e hora': lead.created_at, Identificador: lead.id },
+    Registro: { 'Data e hora': lead.created_at, Identificador: lead.id },
   };
   const whatsapp = 'https://wa.me/' + lead.phone.replace(/\D/g, '');
   const contact = 'mailto:' + encodeURIComponent(lead.email);
