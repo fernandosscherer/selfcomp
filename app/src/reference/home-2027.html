@@ -129,32 +129,6 @@
 }
 
 /* Cenário ilustrativo: a mesma solicitação passa pelas quatro etapas. */
-.flow-top { flex-wrap: wrap; }
-.flow-top-actions { display: flex; align-items: center; gap: 8px; }
-.flow-motion-control {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--brand);
-}
-.flow-motion-control:hover { background: #f8f4ef; }
-.flow-motion-control::after {
-  content: '';
-  width: 9px;
-  height: 10px;
-  border-inline: 2px solid;
-}
-.flow-motion-control[data-paused]::after {
-  width: 0;
-  height: 0;
-  border: 0;
-  border-block: 5px solid transparent;
-  border-inline-start: 8px solid currentColor;
-}
 .flow-step[data-active] {
   border-color: var(--cta);
   background-color: #fff6ec;
@@ -213,7 +187,7 @@
 <section class="proof" aria-label="Compromissos da Selfcomp"><div class="wrap proof-grid"><div class="proof-item"><svg class="icon"><use href="#i-users"/></svg><div><strong>Experiência e proximidade</strong><p>Entendemos a realidade da sua empresa.</p></div></div><div class="proof-item"><svg class="icon"><use href="#i-workflow"/></svg><div><strong>Integração de ponta a ponta</strong><p>Pessoas, processos e sistemas conectados.</p></div></div><div class="proof-item"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Segurança e acompanhamento</strong><p>Controle em cada etapa da implantação.</p></div></div></div></section>
 <section class="section" id="beneficios"><div class="wrap"><div class="section-head"><div class="eyebrow">O que muda na sua empresa</div><h2>O seu negócio não precisa de mais complexidade.</h2><p>Precisa de processos que funcionam, informações organizadas e pessoas com tempo para fazer o que importa.</p></div><div class="benefits"><article class="benefit"><svg class="icon"><use href="#i-clock"/></svg><h3>Mais tempo para sua equipe</h3><p>Reduza o trabalho repetitivo e deixe seus colaboradores livres para atividades de maior valor.</p></article><article class="benefit"><svg class="icon"><use href="#i-workflow"/></svg><h3>Menos desperdício operacional</h3><p>Conecte ferramentas, reduza retrabalho e acompanhe processos com mais clareza.</p></article><article class="benefit"><svg class="icon"><use href="#i-chart"/></svg><h3>Mais oportunidades de crescimento</h3><p>Melhore o atendimento, organize suas vendas e tome decisões com informações confiáveis.</p></article></div></div></section>
 <section class="section tint" id="solucoes"><div class="wrap"><div class="section-head"><div class="eyebrow">Nossas soluções</div><h2>Tecnologia que trabalha junto com você.</h2><p>Da automação de uma tarefa à gestão da infraestrutura, construímos soluções adequadas à realidade de cada negócio.</p></div><div class="services"><article class="service"><div class="iconbox"><svg class="icon"><use href="#i-spark"/></svg></div><div><h3>Inteligência artificial e automação</h3><p>Agentes de IA e fluxos inteligentes que assumem tarefas rotineiras com regras claras e supervisão humana.</p><a class="textlink" href="/agendar/?origem=automacao&amp;interesse=automacao" style="border:0;background:none;padding:0">Quero automatizar minha empresa <svg class="icon"><use href="#i-arrow"/></svg></a></div></article><article class="service"><div class="iconbox"><svg class="icon"><use href="#i-chat"/></svg></div><div><h3>Atendimento e vendas</h3><p>Organize conversas, oportunidades e relacionamento com clientes em uma operação conectada pelo DeskAI.</p><a class="textlink" href="/agendar/?origem=deskai&amp;interesse=atendimento" style="border:0;background:none;padding:0">Quero melhorar meu atendimento <svg class="icon"><use href="#i-arrow"/></svg></a></div></article><article class="service"><div class="iconbox"><svg class="icon"><use href="#i-server"/></svg></div><div><h3>Infraestrutura e DevOps</h3><p>Monitoramento, segurança, manutenção e gestão de ambientes para que sua operação continue funcionando.</p><a class="textlink" href="/agendar/?origem=infraops&amp;interesse=infraops" style="border:0;background:none;padding:0">Quero melhorar minha infraestrutura <svg class="icon"><use href="#i-arrow"/></svg></a></div></article><article class="service"><div class="iconbox"><svg class="icon"><use href="#i-code"/></svg></div><div><h3>Sistemas e presença digital</h3><p>Desenvolvimento, integrações e experiências digitais que simplificam processos e aproximam sua empresa dos clientes.</p><a class="textlink" href="/agendar/?origem=sites&amp;interesse=sites" style="border:0;background:none;padding:0">Quero melhorar minha presença digital <svg class="icon"><use href="#i-arrow"/></svg></a></div></article></div></div></section>
-<section class="section" id="aplicacao"><div class="wrap flow-layout"><div><div class="eyebrow">Tecnologia na prática</div><h2>Imagine sua operação funcionando de maneira mais inteligente.</h2><p>Uma solicitação chega pelo WhatsApp. A inteligência artificial organiza as informações, atualiza o sistema e encaminha o que precisa de atenção. Sua equipe entra quando realmente importa.</p><a class="btn secondary" href="/agendar/?origem=gestao&amp;interesse=gestao">Quero melhorar minha gestão <svg class="icon"><use href="#i-arrow"/></svg></a></div><div class="flow-card"><div class="flow-top"><strong>Fluxo de atendimento</strong><div class="flow-top-actions"><span class="tag">Exemplo ilustrativo</span><button class="flow-motion-control" type="button" aria-label="Pausar animação" title="Pausar animação" hidden></button></div></div>
+<section class="section" id="aplicacao"><div class="wrap flow-layout"><div><div class="eyebrow">Tecnologia na prática</div><h2>Imagine sua operação funcionando de maneira mais inteligente.</h2><p>Uma solicitação chega pelo WhatsApp. A inteligência artificial organiza as informações, atualiza o sistema e encaminha o que precisa de atenção. Sua equipe entra quando realmente importa.</p><a class="btn secondary" href="/agendar/?origem=gestao&amp;interesse=gestao">Quero melhorar minha gestão <svg class="icon"><use href="#i-arrow"/></svg></a></div><div class="flow-card"><div class="flow-top"><strong>Fluxo de atendimento</strong><span class="tag">Exemplo ilustrativo</span></div>
 <div class="flow-step"><span class="num">01</span><svg class="icon"><use href="#i-chat"/></svg><div><strong>Cliente envia uma solicitação</strong><p>WhatsApp, e-mail ou formulário</p></div></div><div class="flow-arrow"><svg class="icon"><use href="#i-down"/></svg></div><div class="flow-step"><span class="num">02</span><svg class="icon"><use href="#i-spark"/></svg><div><strong>IA organiza e classifica a demanda</strong><p>Identifica informações e prioridades</p></div></div><div class="flow-arrow"><svg class="icon"><use href="#i-down"/></svg></div><div class="flow-step"><span class="num">03</span><svg class="icon"><use href="#i-workflow"/></svg><div><strong>Sistemas são atualizados</strong><p>CRM, tarefas e notificações da equipe</p></div></div><div class="flow-arrow"><svg class="icon"><use href="#i-down"/></svg></div><div class="flow-step"><span class="num">04</span><svg class="icon"><use href="#i-users"/></svg><div><strong>Pessoas tomam as decisões</strong><p>Relacionamento, exceções e aprovação</p></div></div><div class="flow-bottom"><svg class="icon"><use href="#i-shield"/></svg> Supervisão humana e rastreabilidade durante o processo.</div></div></div></section>
 <section class="section tint" id="metodo"><div class="wrap"><div class="section-head"><div class="eyebrow">Como trabalhamos</div><h2>Entender primeiro. Transformar depois.</h2><p>Começamos pela realidade do seu negócio, não pela escolha de uma ferramenta.</p><img class="method-photo" src="/assets/equipe-metodologia.webp" width="960" height="600" loading="lazy" decoding="async" alt="Imagem ilustrativa de três profissionais colaborando à mesa."></div><ol class="method" role="list"><li><span class="method-marker" aria-hidden="true">01</span><div><div class="step">ESCUTAR</div><h3>Diagnóstico</h3><p>Conhecemos sua empresa, sua equipe e os desafios que precisam ser resolvidos.</p></div></li><li><span class="method-marker" aria-hidden="true">02</span><div><div class="step">PLANEJAR</div><h3>Estratégia</h3><p>Definimos prioridades, soluções, investimento e indicadores de acompanhamento.</p></div></li><li><span class="method-marker" aria-hidden="true">03</span><div><div class="step">CONSTRUIR</div><h3>Implantação</h3><p>Integramos, testamos e validamos as soluções com as pessoas que vão utilizá-las.</p></div></li><li><span class="method-marker" aria-hidden="true">04</span><div><div class="step">EVOLUIR</div><h3>Acompanhamento</h3><p>Monitoramos resultados e identificamos melhorias junto com sua equipe.</p></div></li></ol></div></section>
 <section class="section" id="sobre"><div class="wrap about-grid"><div class="about-visual"><span class="mini">O futuro é humano.</span><strong>O valor da tecnologia está no que ela <em>faz pelas pessoas.</em></strong><span class="line"></span></div><div class="about-copy"><div class="eyebrow">Sobre a Selfcomp</div><h2>Experiência para transformar. Proximidade para evoluir.</h2><p>Somos uma empresa de tecnologia que acredita que boas soluções começam com uma boa conversa. Unimos experiência técnica, visão de negócios e inovação para desenvolver soluções que fazem sentido no dia a dia.</p><p>Trabalhamos ao lado de empresários e equipes para construir operações mais eficientes, seguras e preparadas para o futuro.</p><p><strong style="color:var(--brand)">Tecnologia que gera resultados.</strong></p></div></div></section>
@@ -243,14 +217,13 @@ if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-
 <script>
 if ('IntersectionObserver' in window) {
   const card = document.querySelector('#aplicacao .flow-card');
-  const control = card.querySelector('.flow-motion-control');
   const steps = Array.from(card.querySelectorAll('.flow-step'));
   const arrows = Array.from(card.querySelectorAll('.flow-arrow'));
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const stepDurationMs = 2100;
   let index = -1;
   let timer;
   let visible = false;
-  let paused = false;
 
   function highlight() {
     steps.forEach((step, position) => {
@@ -263,14 +236,13 @@ if ('IntersectionObserver' in window) {
   function advance() {
     index = (index + 1) % steps.length;
     highlight();
-    timer = setTimeout(advance, 1100);
+    timer = setTimeout(advance, stepDurationMs);
   }
 
   function syncPlayback() {
     clearTimeout(timer);
     const enabled = !motion.matches;
-    control.hidden = !enabled;
-    const playing = enabled && visible && !paused && !document.hidden;
+    const playing = enabled && visible && !document.hidden;
     card.toggleAttribute('data-playing', playing);
     if (!enabled) {
       index = -1;
@@ -278,18 +250,10 @@ if ('IntersectionObserver' in window) {
     }
     if (playing) {
       if (index === -1) advance();
-      else timer = setTimeout(advance, 1100);
+      else timer = setTimeout(advance, stepDurationMs);
     }
   }
 
-  control.addEventListener('click', () => {
-    paused = !paused;
-    const label = paused ? 'Continuar animação' : 'Pausar animação';
-    control.toggleAttribute('data-paused', paused);
-    control.setAttribute('aria-label', label);
-    control.title = label;
-    syncPlayback();
-  });
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting && entry.intersectionRatio >= .5;
     syncPlayback();
