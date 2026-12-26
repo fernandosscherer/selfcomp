@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "astro": "^7.4.14",
-    "mysql2": "3.26.0",
-    "nodemailer": "10.6.2"
+    "mysql2": "3.26.5",
+    "nodemailer": "10.6.11"
   }
 }
